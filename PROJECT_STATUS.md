@@ -157,3 +157,12 @@ Across seven consumed families, the equal-weight generated catalog reaches
 13.1837 cumulative and 12.4410% annualized return, versus 9.9431 and 11.3619%
 for the original catalog and 10.4356 and 10.7773% for market beta. The economic
 point estimates are positive, but the paired uncertainty gates remain open.
+
+The generator and its matched-policy evaluation contract are frozen at commit
+`6a63903`. The next independent test is preregistered on the two remaining
+compatible, unused Size x Secondary Characteristic families: Net Issuance and
+Variance. Both families must be included with equal weight. The generated
+catalog must exceed both the original catalog and market beta by at least 0.5
+percentage points per year, with a positive 95% circular block-bootstrap lower
+bound and Holm-adjusted one-sided p-value below 0.05. A failed suite remains a
+failure and cannot be reclassified as development evidence for this claim.
