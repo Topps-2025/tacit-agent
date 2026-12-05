@@ -1,0 +1,26 @@
+{
+  "extends": "french_catalog_generation_family_suite.json",
+  "project": "tacit-agent-generated-catalog-typed-router-family-suite",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-generated-typed-router-family-suite",
+  "policy_id": "graph_typed_policy_router",
+  "baseline_policy_id": "discounted_contextual_hedge",
+  "keep_descriptor_encoder": true,
+  "common_override": {
+    "descriptor_encoder": {
+      "entrypoint": "tacit_agent.descriptors:CrossValidatedActionPriorEncoder",
+      "params": {
+        "n_splits": 4,
+        "validation_periods": 24,
+        "minimum_train_periods": 180,
+        "label_delay_periods": 1,
+        "shrinkage": 12.0,
+        "stability_penalty": 1.0,
+        "reward_metric": "top_quantile_long_only",
+        "reward_quantile": 0.1,
+        "metadata_fields": ["representation", "model_family"],
+        "seed": 0
+      }
+    }
+  },
+  "reuse_candidate_summaries": false
+}

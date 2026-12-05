@@ -1,0 +1,7 @@
+{
+  "extends": "french_generated_typed_router_family_suite.json",
+  "project": "tacit-agent-catalog-policy-router-family-suite",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-router-family-suite",
+  "policy_id": "graph_catalog_policy_router",
+  "reuse_candidate_summaries": false
+}

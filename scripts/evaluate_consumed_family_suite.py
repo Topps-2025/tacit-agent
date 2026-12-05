@@ -10,7 +10,10 @@ from typing import Any
 
 import numpy as np
 
-from evaluate_fair_baselines import _assemble_config, _policy_returns
+try:
+    from scripts.evaluate_fair_baselines import _assemble_config, _policy_returns
+except ModuleNotFoundError:  # Direct execution places scripts/ on sys.path.
+    from evaluate_fair_baselines import _assemble_config, _policy_returns
 from tacit_agent.config import load_json
 from tacit_agent.statistics import circular_block_bootstrap_difference, holm_adjust
 from tacit_agent.workflow import run_preexperiment

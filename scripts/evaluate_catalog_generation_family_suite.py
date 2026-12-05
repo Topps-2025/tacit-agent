@@ -25,18 +25,42 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "configs" / "french_catalog_generation_family_suite.json"
 
 
-def _replace_secondary_feature(config: dict[str, Any], feature: str) -> None:
+def _load_manifest(path: Path) -> dict[str, Any]:
+    """Resolve composable manifests without duplicating family definitions."""
+
+    manifest = load_json(path)
+    extends = manifest.get("extends")
+    if not extends:
+        return manifest
+    parent = _load_manifest(path.parent / str(extends))
+    return deep_merge(
+        parent,
+        {key: value for key, value in manifest.items() if key != "extends"},
+    )
+
+
+def _replace_characteristic_features(
+    config: dict[str, Any], primary_feature: str, secondary_feature: str
+) -> None:
     for action in config["common"]["actions"]:
         operator_params = action["operator"].get("params", {})
         if "columns" in operator_params:
             operator_params["columns"] = [
-                feature if value == "bm_rank" else value
+                primary_feature if value == "size_rank" else
+                secondary_feature if value == "bm_rank" else value
                 for value in operator_params["columns"]
             ]
         model_params = action["model"].get("params", {})
         coefficients = model_params.get("coefficients")
-        if coefficients and "bm_rank" in coefficients:
-            coefficients[feature] = coefficients.pop("bm_rank")
+        if coefficients:
+            if "size_rank" in coefficients:
+                coefficients[primary_feature] = coefficients.pop("size_rank")
+            if "bm_rank" in coefficients:
+                coefficients[secondary_feature] = coefficients.pop("bm_rank")
+
+
+def _replace_secondary_feature(config: dict[str, Any], feature: str) -> None:
+    _replace_characteristic_features(config, "size_rank", feature)
 
 
 def _assembled_config(
@@ -51,11 +75,14 @@ def _assembled_config(
     if len(common["policies"]) != 1:
         raise ValueError(f"unknown or duplicate policy id: {policy_id}")
     common["record_return_series"] = True
-    common.pop("descriptor_encoder", None)
+    if not bool(manifest.get("keep_descriptor_encoder", False)):
+        common.pop("descriptor_encoder", None)
     common = deep_merge(common, manifest["common_override"])
     common["action_generator"] = deepcopy(manifest["action_generator"])
     provider = common["data_provider"]["params"]
     provider["portfolio_url"] = str(family["portfolio_url"])
+    primary_feature = str(family.get("primary_rank_feature", "size_rank"))
+    provider["primary_rank_feature"] = primary_feature
     provider["secondary_rank_feature"] = str(family["secondary_rank_feature"])
     scenario_id = str(family["id"])
     config = {
@@ -77,7 +104,9 @@ def _assembled_config(
             }
         ],
     }
-    _replace_secondary_feature(config, str(family["secondary_rank_feature"]))
+    _replace_characteristic_features(
+        config, primary_feature, str(family["secondary_rank_feature"])
+    )
     return config
 
 
@@ -90,13 +119,7 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     args = parser.parse_args()
     manifest_path = args.manifest.resolve()
-    manifest = load_json(manifest_path)
-    if "extends" in manifest:
-        parent = load_json(manifest_path.parent / str(manifest["extends"]))
-        manifest = deep_merge(
-            parent,
-            {key: value for key, value in manifest.items() if key != "extends"},
-        )
+    manifest = _load_manifest(manifest_path)
     output_root = Path(str(manifest["output_dir"]))
     output_root.mkdir(parents=True, exist_ok=True)
     policy_id = str(manifest["policy_id"])

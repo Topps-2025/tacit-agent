@@ -158,11 +158,24 @@ Across seven consumed families, the equal-weight generated catalog reaches
 for the original catalog and 10.4356 and 10.7773% for market beta. The economic
 point estimates are positive, but the paired uncertainty gates remain open.
 
-The generator and its matched-policy evaluation contract are frozen at commit
-`6a63903`. The next independent test is preregistered on the two remaining
-compatible, unused Size x Secondary Characteristic families: Net Issuance and
-Variance. Both families must be included with equal weight. The generated
-catalog must exceed both the original catalog and market beta by at least 0.5
-percentage points per year, with a positive 95% circular block-bootstrap lower
-bound and Holm-adjusted one-sided p-value below 0.05. A failed suite remains a
-failure and cannot be reclassified as development evidence for this claim.
+The generator and its matched-policy evaluation contract were frozen at commit
+`6a63903` and preregistered at `c172c59` on the two remaining compatible unused
+families, Net Issuance and Variance. The equal-weight generated catalog reached
+10.59% annualized return, versus 10.91% for the original catalog and 10.78% for
+market beta. Candidate-minus-base was -0.315 percentage points per year and
+candidate-minus-market was -0.187 points; both Holm-adjusted p-values were 1.0.
+
+The failed holdout shows that unconditional graph-generated catalog expansion
+can create negative transfer even when one family benefits. The next consumed-
+development iteration freezes each context's branch-open decision after the
+validation phase instead of repeatedly changing the action set during test
+deployment. Net Issuance and Variance remain consumed and cannot support the
+same independent claim again.
+
+The next policy iteration is `GraphCatalogPolicyRouter`: a validation-time
+meta-route between the original-catalog Hedge and the generated-catalog typed
+router, frozen per context before test deployment. Across the seven consumed
+families it reaches 12.76% annualized return versus 11.36% for the original
+catalog and 10.78% for market beta. The point advantage is material but not
+statistically decisive; the next test therefore changes the factor-coordinate
+family rather than tuning this result further.

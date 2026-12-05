@@ -264,6 +264,11 @@ class GeneratedBranchGuardHedge:
     seed: int = 0
     minimum_advantage: float = 0.0
     generated_action_prefix: str = "graph-"
+    adapt_online: bool = True
+    open_from_validation: bool = True
+    one_way_activation: bool = False
+    minimum_online_observations: int = 0
+    confidence_z: float = 0.0
     _rng: np.random.Generator = field(init=False, repr=False)
     _scores: dict[str, dict[str, float]] = field(default_factory=dict, init=False)
     _observations: dict[str, dict[str, int]] = field(
@@ -276,6 +281,9 @@ class GeneratedBranchGuardHedge:
         default_factory=dict, init=False
     )
     _advantages: dict[str, float] = field(default_factory=dict, init=False)
+    _online_differences: dict[str, list[float]] = field(
+        default_factory=dict, init=False
+    )
     _phase: str = field(default="validation", init=False)
 
     def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
@@ -283,6 +291,8 @@ class GeneratedBranchGuardHedge:
             raise ValueError("minimum_advantage must be non-negative")
         if not 0 <= self.discount < 1:
             raise ValueError("discount must be in [0, 1)")
+        if self.minimum_online_observations < 0 or self.confidence_z < 0:
+            raise ValueError("online evidence parameters must be non-negative")
         self._rng = np.random.default_rng(self.seed)
         self._scores = {
             context_id: {action_id: 0.0 for action_id in action_ids}
@@ -305,6 +315,7 @@ class GeneratedBranchGuardHedge:
             raise ValueError("branch guard requires both base and generated actions")
         self._allowed_actions = {context_id: self._base_actions for context_id in context_ids}
         self._advantages = {context_id: float("-inf") for context_id in context_ids}
+        self._online_differences = {context_id: [] for context_id in context_ids}
         self._phase = "validation"
 
     def _update_score(self, context_id: str, action_id: str, reward: float) -> None:
@@ -330,8 +341,22 @@ class GeneratedBranchGuardHedge:
 
     def freeze_research_state(self) -> None:
         for context_id in self._scores:
-            self._refresh_allowed(context_id)
+            if self.open_from_validation:
+                self._refresh_allowed(context_id)
+            else:
+                self._allowed_actions[context_id] = self._base_actions
         self._phase = "online"
+
+    def _activation_lower_bound(self, context_id: str) -> float:
+        values = np.asarray(self._online_differences[context_id], dtype=float)
+        if values.size < self.minimum_online_observations:
+            return float("-inf")
+        standard_error = (
+            float(values.std(ddof=1) / math.sqrt(values.size))
+            if values.size > 1
+            else float("inf")
+        )
+        return float(values.mean() - self.confidence_z * standard_error)
 
     def _allowed_scores(self, context_id: str) -> dict[str, float]:
         return {
@@ -358,10 +383,23 @@ class GeneratedBranchGuardHedge:
     ) -> None:
         if set(rewards) != set(self._scores[context_id]):
             raise ValueError("full-information rewards must cover every action")
+        if self._phase == "online" and self.adapt_online and self.one_way_activation:
+            scores = self._scores[context_id]
+            generated = max(self._generated_actions, key=scores.get)
+            base = max(self._base_actions, key=scores.get)
+            self._online_differences[context_id].append(
+                float(rewards[generated] - rewards[base])
+            )
         for action_id, reward in rewards.items():
             self._update_score(context_id, action_id, reward)
-        if self._phase == "online":
-            self._refresh_allowed(context_id)
+        if self._phase == "online" and self.adapt_online:
+            if self.one_way_activation:
+                lower_bound = self._activation_lower_bound(context_id)
+                self._advantages[context_id] = lower_bound
+                if lower_bound > self.minimum_advantage:
+                    self._allowed_actions[context_id] = self._all_actions
+            else:
+                self._refresh_allowed(context_id)
 
     def recommend(
         self, context_ids: tuple[str, ...]
@@ -379,14 +417,23 @@ class GeneratedBranchGuardHedge:
     def audit_state(self) -> dict[str, object]:
         return {
             "mode": self._phase,
+            "adapt_online": self.adapt_online,
+            "open_from_validation": self.open_from_validation,
+            "one_way_activation": self.one_way_activation,
+            "minimum_online_observations": self.minimum_online_observations,
+            "confidence_z": self.confidence_z,
             "minimum_advantage": self.minimum_advantage,
             "generated_actions": list(self._generated_actions),
             "context_advantages": dict(self._advantages),
             "open_contexts": sorted(
                 context_id
-                for context_id, advantage in self._advantages.items()
-                if advantage > self.minimum_advantage
+                for context_id, actions in self._allowed_actions.items()
+                if actions == self._all_actions
             ),
+            "online_observations": {
+                context_id: len(values)
+                for context_id, values in self._online_differences.items()
+            },
         }
 
 
@@ -1410,6 +1457,171 @@ class GraphTypedPolicyRouter(DiscountedContextualHedgePolicy):
             "context_champions": dict(self._context_champions),
             "global_routes": [dict(route) for route in self.global_routes],
             "contextual_routes": [dict(route) for route in self.contextual_routes],
+        }
+
+
+@dataclass(slots=True)
+class GraphCatalogPolicyRouter:
+    """Route each context between a base catalog and a typed generated catalog."""
+
+    discount: float = 0.9
+    ensemble_size: int = 9
+    ensemble_temperature: float = 0.005
+    seed: int = 0
+    generated_action_prefix: str = "graph-"
+    minimum_validation_advantage: float = 0.0
+    global_routes: list[dict[str, str]] = field(default_factory=list)
+    contextual_routes: list[dict[str, str]] = field(default_factory=list)
+    _context_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _action_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _base_policy: DiscountedContextualHedgePolicy | None = field(
+        default=None, init=False
+    )
+    _generated_policy: GraphTypedPolicyRouter | None = field(
+        default=None, init=False
+    )
+    _base_actions: tuple[str, ...] = field(default=(), init=False)
+    _action_ids: tuple[str, ...] = field(default=(), init=False)
+    _pending: dict[str, tuple[str, str]] = field(default_factory=dict, init=False)
+    _base_rewards: dict[str, list[float]] = field(default_factory=dict, init=False)
+    _generated_rewards: dict[str, list[float]] = field(
+        default_factory=dict, init=False
+    )
+    _routes: dict[str, str] = field(default_factory=dict, init=False)
+    _phase: str = field(default="validation", init=False)
+
+    def configure(
+        self,
+        context_features: dict[str, dict[str, float]],
+        action_features: dict[str, dict[str, float]],
+    ) -> None:
+        self._context_features = context_features
+        self._action_features = action_features
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if not self._action_features:
+            raise RuntimeError("catalog policy router requires action descriptors")
+        self._action_ids = action_ids
+        self._base_actions = tuple(
+            action_id
+            for action_id in action_ids
+            if not action_id.startswith(self.generated_action_prefix)
+        )
+        if not self._base_actions or len(self._base_actions) == len(action_ids):
+            raise ValueError("catalog policy router requires base and generated actions")
+        self._base_policy = DiscountedContextualHedgePolicy(
+            discount=self.discount,
+            ensemble_size=self.ensemble_size,
+            ensemble_temperature=self.ensemble_temperature,
+            seed=self.seed,
+        )
+        self._generated_policy = GraphTypedPolicyRouter(
+            discount=self.discount,
+            ensemble_size=self.ensemble_size,
+            ensemble_temperature=self.ensemble_temperature,
+            seed=self.seed,
+            global_routes=[dict(route) for route in self.global_routes],
+            contextual_routes=[dict(route) for route in self.contextual_routes],
+        )
+        self._generated_policy.configure(
+            self._context_features, self._action_features
+        )
+        self._base_policy.reset(context_ids, self._base_actions)
+        self._generated_policy.reset(context_ids, action_ids)
+        self._pending = {}
+        self._base_rewards = {context_id: [] for context_id in context_ids}
+        self._generated_rewards = {context_id: [] for context_id in context_ids}
+        self._routes = {context_id: "base" for context_id in context_ids}
+        self._phase = "validation"
+
+    def _policies(
+        self,
+    ) -> tuple[DiscountedContextualHedgePolicy, GraphTypedPolicyRouter]:
+        if self._base_policy is None or self._generated_policy is None:
+            raise RuntimeError("catalog policy router was not reset")
+        return self._base_policy, self._generated_policy
+
+    def select(self, context_id: str) -> str:
+        base, generated = self._policies()
+        base_action = base.select(context_id)
+        generated_action = generated.select(context_id)
+        self._pending[context_id] = (base_action, generated_action)
+        return generated_action
+
+    def update(self, context_id: str, action_id: str, reward: float) -> None:
+        base, generated = self._policies()
+        generated.update(context_id, action_id, reward)
+        if action_id in self._base_actions:
+            base.update(context_id, action_id, reward)
+
+    def observe_full_information(
+        self, context_id: str, rewards: dict[str, float]
+    ) -> None:
+        if set(rewards) != set(self._action_ids):
+            raise ValueError("full-information rewards must cover every action")
+        base, generated = self._policies()
+        if self._phase == "validation":
+            if context_id not in self._pending:
+                raise RuntimeError("validation feedback arrived without a selection")
+            base_action, generated_action = self._pending.pop(context_id)
+            self._base_rewards[context_id].append(float(rewards[base_action]))
+            self._generated_rewards[context_id].append(
+                float(rewards[generated_action])
+            )
+        base.observe_full_information(
+            context_id,
+            {action_id: rewards[action_id] for action_id in self._base_actions},
+        )
+        generated.observe_full_information(context_id, rewards)
+
+    def freeze_research_state(self) -> None:
+        base, generated = self._policies()
+        generated.freeze_research_state()
+        for context_id in self._routes:
+            base_values = self._base_rewards[context_id]
+            generated_values = self._generated_rewards[context_id]
+            if not base_values or len(base_values) != len(generated_values):
+                raise ValueError("catalog routes require paired validation evidence")
+            advantage = float(np.mean(generated_values) - np.mean(base_values))
+            self._routes[context_id] = (
+                "generated"
+                if advantage > self.minimum_validation_advantage
+                else "base"
+            )
+        self._phase = "online"
+
+    def recommend(
+        self, context_ids: tuple[str, ...]
+    ) -> dict[str, str | dict[str, float]]:
+        base, generated = self._policies()
+        base_recommendations = base.recommend(context_ids)
+        generated_recommendations = generated.recommend(context_ids)
+        return {
+            context_id: (
+                generated_recommendations[context_id]
+                if self._routes[context_id] == "generated"
+                else base_recommendations[context_id]
+            )
+            for context_id in context_ids
+        }
+
+    def audit_state(self) -> dict[str, object]:
+        _, generated = self._policies()
+        return {
+            "mode": self._phase,
+            "routes": dict(self._routes),
+            "validation_advantages": {
+                context_id: float(
+                    np.mean(self._generated_rewards[context_id])
+                    - np.mean(self._base_rewards[context_id])
+                )
+                for context_id in self._routes
+            },
+            "generated_policy": generated.audit_state(),
         }
 
 

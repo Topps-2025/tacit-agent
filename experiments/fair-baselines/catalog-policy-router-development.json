@@ -1,0 +1,15 @@
+{
+  "status": "consumed-development-catalog-policy-router",
+  "policy_id": "graph_catalog_policy_router",
+  "families": ["book-to-market", "operating-profitability", "prior-12-2-momentum", "investment", "beta", "accruals", "residual-variance"],
+  "composite": {
+    "candidate": {"cumulative_return": 14.341082773744551, "annualized_return": 0.12762689600432972, "sharpe": 0.6379571277311701},
+    "baseline": {"cumulative_return": 9.943088240494758, "annualized_return": 0.11361867033151715, "sharpe": 0.5790072671542105},
+    "market": {"cumulative_return": 10.435566097004278, "annualized_return": 0.10777254901960784, "sharpe": 0.7024938792814089}
+  },
+  "comparisons": {
+    "candidate-minus-base-catalog": {"annualized_mean_difference": 0.014008225672812583, "annualized_mean_ci": [-0.0016974076690798444, 0.031626390944049995], "holm_adjusted_p_value": 0.09019098090190981, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": 0.019854346984721875, "annualized_mean_ci": [-0.015234800923245419, 0.05791508152336154], "holm_adjusted_p_value": 0.1396860313968603, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-router-family-suite/catalog-generation-family-suite-evidence.json"
+}

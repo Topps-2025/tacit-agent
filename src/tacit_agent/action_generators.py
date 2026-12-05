@@ -12,12 +12,17 @@ class DirectionalCharacteristicGridGenerator:
     """Generate directional and corner experts for two ranked characteristics."""
 
     size_feature: str = "size_rank"
+    primary_feature: str | None = None
     secondary_feature: str | None = None
     secondary_metadata_key: str = "secondary_rank_feature"
+    primary_metadata_key: str = "primary_rank_feature"
     include_positive_secondary: bool = False
     id_prefix: str = "generated"
 
     def _secondary(self, panel: PanelData) -> str:
+        primary = self.primary_feature or panel.metadata.get(
+            self.primary_metadata_key
+        ) or self.size_feature
         feature = self.secondary_feature or panel.metadata.get(
             self.secondary_metadata_key
         )
@@ -25,10 +30,11 @@ class DirectionalCharacteristicGridGenerator:
             raise ValueError(
                 "directional grid generator needs a secondary feature or metadata key"
             )
-        if self.size_feature not in panel.feature_columns:
-            raise ValueError(f"unknown size feature: {self.size_feature}")
+        if str(primary) not in panel.feature_columns:
+            raise ValueError(f"unknown primary feature: {primary}")
         if str(feature) not in panel.feature_columns:
             raise ValueError(f"unknown secondary feature: {feature}")
+        self.size_feature = str(primary)
         return str(feature)
 
     def generate(

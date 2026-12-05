@@ -9,6 +9,7 @@ from tacit_agent.policies import (
     GraphOptimisticUCBPolicy,
     GraphNeighborUCBPolicy,
     GeneratedBranchGuardHedge,
+    GraphCatalogPolicyRouter,
     GraphTypedPolicyRouter,
     HierarchicalGraphTacitUCBPolicy,
 )
@@ -415,3 +416,82 @@ def test_generated_branch_guard_can_open_and_close_after_delayed_feedback() -> N
     )
     assert policy.recommend(("regime",))["regime"] == "base"
     assert policy.audit_state()["open_contexts"] == []
+
+
+def test_generated_branch_guard_can_freeze_validation_decision() -> None:
+    policy = GeneratedBranchGuardHedge(
+        discount=0.0,
+        minimum_advantage=0.0,
+        ensemble_size=1,
+        generated_action_prefix="graph-",
+        adapt_online=False,
+        seed=1,
+    )
+    policy.reset(("regime",), ("base", "graph-branch"))
+    policy.observe_full_information(
+        "regime", {"base": 0.2, "graph-branch": 0.1}
+    )
+    policy.freeze_research_state()
+    policy.observe_full_information(
+        "regime", {"base": 0.0, "graph-branch": 0.3}
+    )
+
+    assert policy.recommend(("regime",))["regime"] == "base"
+    assert policy.audit_state()["adapt_online"] is False
+    assert policy.audit_state()["open_contexts"] == []
+
+
+def test_generated_branch_guard_activates_once_from_paired_online_evidence() -> None:
+    policy = GeneratedBranchGuardHedge(
+        discount=0.0,
+        minimum_advantage=0.0,
+        ensemble_size=1,
+        generated_action_prefix="graph-",
+        adapt_online=True,
+        open_from_validation=False,
+        one_way_activation=True,
+        minimum_online_observations=2,
+        confidence_z=0.0,
+        seed=1,
+    )
+    policy.reset(("regime",), ("base", "graph-branch"))
+    policy.observe_full_information(
+        "regime", {"base": 0.2, "graph-branch": 0.1}
+    )
+    policy.freeze_research_state()
+
+    policy.observe_full_information(
+        "regime", {"base": 0.0, "graph-branch": 0.2}
+    )
+    assert policy.audit_state()["open_contexts"] == []
+    policy.observe_full_information(
+        "regime", {"base": 0.0, "graph-branch": 0.4}
+    )
+    assert policy.audit_state()["open_contexts"] == ["regime"]
+
+
+def test_catalog_policy_router_uses_paired_validation_meta_route() -> None:
+    policy = GraphCatalogPolicyRouter(
+        discount=0.0,
+        ensemble_size=1,
+        generated_action_prefix="graph-",
+        minimum_validation_advantage=0.0,
+        seed=2,
+    )
+    policy.configure(
+        {"calm": {}},
+        {
+            "base": {"model_family::linear": 1.0},
+            "graph-branch": {"model_family::rule": 1.0},
+        },
+    )
+    policy.reset(("calm",), ("base", "graph-branch"))
+    selected = policy.select("calm")
+    policy.observe_full_information(
+        "calm", {"base": 0.0, "graph-branch": 0.3}
+    )
+    policy.freeze_research_state()
+
+    assert selected in {"base", "graph-branch"}
+    assert policy.audit_state()["routes"] == {"calm": "generated"}
+    assert policy.recommend(("calm",))["calm"] == "graph-branch"

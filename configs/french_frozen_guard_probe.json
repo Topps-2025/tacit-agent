@@ -1,0 +1,17 @@
+{
+  "extends": "french_catalog_generation_family_suite.json",
+  "project": "tacit-agent-frozen-guard-book-to-market-probe",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-frozen-guard-probe",
+  "policy_id": "generated_branch_frozen_guard_hedge",
+  "baseline_policy_id": "discounted_contextual_hedge",
+  "reuse_candidate_summaries": false,
+  "families": [
+    {
+      "id": "book-to-market",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_5x5_CSV.zip",
+      "secondary_rank_feature": "bm_rank",
+      "baseline_summary": "${env:TACIT_AGENT_RUN_ROOT}/french-typed-router-family-suite/book-to-market/summary.json",
+      "baseline_scenario": "book-to-market"
+    }
+  ]
+}

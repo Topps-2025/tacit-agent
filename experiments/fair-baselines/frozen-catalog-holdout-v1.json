@@ -1,0 +1,40 @@
+{
+  "status": "frozen-independent-catalog-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "6a63903b8bd0eb0b6b091fd1e0a65b514451c575",
+  "preregistration_commit": "c172c59fd54b192f930432f4de44336eeb591734",
+  "families": ["net-issuance", "variance"],
+  "observations": 306,
+  "composite": {
+    "generated_catalog": {
+      "cumulative_return": 7.850370386077952,
+      "annualized_return": 0.10590288447033495,
+      "sharpe": 0.5280780800017246
+    },
+    "base_catalog": {
+      "cumulative_return": 8.424181197911635,
+      "annualized_return": 0.10905402758815577,
+      "sharpe": 0.5343648214832004
+    },
+    "market": {
+      "cumulative_return": 10.435566097004278,
+      "annualized_return": 0.10777254901960784,
+      "sharpe": 0.7024938792814089
+    }
+  },
+  "comparisons": {
+    "generated-minus-base-catalog": {
+      "annualized_mean_difference": -0.003151143117820835,
+      "annualized_mean_ci": [-0.03493303126820684, 0.030025630594114804],
+      "holm_adjusted_p_value": 1.0,
+      "passes_gate": false
+    },
+    "generated-minus-market-beta": {
+      "annualized_mean_difference": -0.0018696645492729078,
+      "annualized_mean_ci": [-0.040384112088802, 0.041827658503358046],
+      "holm_adjusted_p_value": 1.0,
+      "passes_gate": false
+    }
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-generation-holdout-suite-v1/frozen-catalog-holdout-evidence.json"
+}

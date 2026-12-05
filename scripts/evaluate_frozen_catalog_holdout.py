@@ -13,9 +13,13 @@ import numpy as np
 
 try:
     from scripts.evaluate_catalog_generation import _assemble
+    from scripts.evaluate_catalog_generation_family_suite import (
+        _replace_characteristic_features,
+    )
     from scripts.evaluate_fair_baselines import _policy_returns
 except ModuleNotFoundError:  # Direct execution places scripts/ on sys.path.
     from evaluate_catalog_generation import _assemble
+    from evaluate_catalog_generation_family_suite import _replace_characteristic_features
     from evaluate_fair_baselines import _policy_returns
 from tacit_agent.config import load_json
 from tacit_agent.statistics import circular_block_bootstrap_difference, holm_adjust
@@ -24,20 +28,6 @@ from tacit_agent.workflow import run_preexperiment
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "configs" / "french_catalog_generation_holdout_suite.json"
-
-
-def _replace_secondary_feature(config: dict[str, Any], feature: str) -> None:
-    for action in config["common"]["actions"]:
-        operator_params = action["operator"].get("params", {})
-        if "columns" in operator_params:
-            operator_params["columns"] = [
-                feature if value == "bm_rank" else value
-                for value in operator_params["columns"]
-            ]
-        model_params = action["model"].get("params", {})
-        coefficients = model_params.get("coefficients")
-        if coefficients and "bm_rank" in coefficients:
-            coefficients[feature] = coefficients.pop("bm_rank")
 
 
 def _portfolio_metrics(returns: np.ndarray, annualization: int) -> dict[str, float]:
@@ -132,8 +122,12 @@ def _family_config(
     assembled = _assemble(manifest_path, probe)
     provider = assembled["common"]["data_provider"]["params"]
     provider["portfolio_url"] = str(family["portfolio_url"])
+    primary_feature = str(family.get("primary_rank_feature", "size_rank"))
+    provider["primary_rank_feature"] = primary_feature
     provider["secondary_rank_feature"] = str(family["secondary_rank_feature"])
-    _replace_secondary_feature(assembled, str(family["secondary_rank_feature"]))
+    _replace_characteristic_features(
+        assembled, primary_feature, str(family["secondary_rank_feature"])
+    )
     return assembled
 
 

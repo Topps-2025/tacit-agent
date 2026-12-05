@@ -70,6 +70,7 @@ class French25MonthlyProvider:
         start_date: str = "1970-01-01",
         end_date: str | None = None,
         weighting: str = "value",
+        primary_rank_feature: str = "size_rank",
         secondary_rank_feature: str = "bm_rank",
     ) -> None:
         self.portfolio_url = portfolio_url
@@ -78,6 +79,7 @@ class French25MonthlyProvider:
         self.start_date = pd.Timestamp(start_date)
         self.end_date = pd.Timestamp(end_date) if end_date else None
         self.weighting = weighting
+        self.primary_rank_feature = primary_rank_feature
         self.secondary_rank_feature = secondary_rank_feature
 
     def _download(self, url: str, filename: str) -> bytes:
@@ -188,7 +190,7 @@ class French25MonthlyProvider:
                     ),
                     "mean_return_6m": returns.rolling(6).mean(),
                     "volatility_6m": returns.rolling(6).std(),
-                    "size_rank": float(size_rank) / 5.0,
+                    self.primary_rank_feature: float(size_rank) / 5.0,
                     self.secondary_rank_feature: float(secondary_rank) / 5.0,
                     "market_trend_12": merged["market_trend_12"],
                     "market_vol_12": merged["market_vol_12"],
@@ -214,7 +216,7 @@ class French25MonthlyProvider:
             "momentum_12_2",
             "mean_return_6m",
             "volatility_6m",
-            "size_rank",
+            self.primary_rank_feature,
             self.secondary_rank_feature,
             "market_trend_12",
             "market_vol_12",
@@ -230,6 +232,7 @@ class French25MonthlyProvider:
                 "portfolio_url": self.portfolio_url,
                 "factors_url": self.factors_url,
                 "weighting": self.weighting,
+                "primary_rank_feature": self.primary_rank_feature,
                 "secondary_rank_feature": self.secondary_rank_feature,
             },
         )

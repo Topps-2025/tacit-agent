@@ -64,3 +64,20 @@ equal-weight development portfolio reached 12.44% annualized return versus
 11.36% for the original catalog and 10.78% for market beta. Both paired point
 differences were positive, but their block-bootstrap intervals included zero.
 See `catalog-generation-development.json`; this is development evidence only.
+
+The first frozen catalog holdout used the two remaining compatible untouched
+families, Size x Net Issuance and Size x Variance. The equal-weight generated
+catalog reached 10.59% annualized return, versus 10.91% for the original catalog
+and 10.78% for market beta. Both preregistered comparisons failed, with negative
+point differences and Holm-adjusted p-values of 1.0. The immutable compact record
+is `frozen-catalog-holdout-v1.json`; full traces remain under the external run
+root. This failure motivates validation-frozen branch routing rather than
+unconditional catalog expansion.
+
+The next consumed development policy is `GraphCatalogPolicyRouter`. It compares
+the validation utility of the original-catalog Hedge policy against the
+generated-catalog typed router per market context, then freezes that meta-route
+before test deployment. On the same seven consumed families it reached 12.76%
+annualized return versus 11.36% for the original catalog and 10.78% for market
+beta. The point differences were +1.40 and +1.99 percentage points per year,
+but both uncertainty gates remained open. This is development evidence only.
