@@ -1,0 +1,110 @@
+# Tacit-Agent
+
+**Contextual research-policy learning for factor-model co-evolution.**
+
+Tacit-Agent is a research prototype for learning which factor representation, model family, and experimental operation should be tried under a given market and research context. The central hypothesis is that heterogeneous factor groups do not share one universal factor-to-return mechanism, so a single global search or modeling policy can leave systematic performance on the table.
+
+The project studies whether an agent can:
+
+1. organize factor definitions, representations, models, experiments, and outcomes in an executable research graph;
+2. learn a context-dependent policy for selecting factor-model research actions;
+3. extract reusable tacit rules from repeated experimental contrasts; and
+4. use those rules to improve future discovery efficiency and out-of-sample performance.
+
+## Research thesis
+
+The intended contribution is a capability improvement rather than an audit or risk-management framework:
+
+> Given the same research budget, can a contextual, graph-organized, tacit-knowledge-guided agent discover stronger and more robust factor-model combinations than global search policies and existing autonomous research agents?
+
+The claim is deliberately comparative: the project aims for **better measurable capability where prior systems already operate**, not an unsupported first-of-kind claim.
+
+## Repository status
+
+The repository now contains an executable plugin-driven prototype, deterministic
+unit tests, a synthetic mechanism experiment, and a real-data French 25 benchmark.
+The real-data evidence is mixed: the graph candidate improves over a strong online
+expert baseline on the development family, but the advantage does not survive the
+frozen size-momentum holdout and neither method robustly beats market beta across
+portfolio families. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and
+[experiments/french25/README.md](experiments/french25/README.md).
+
+## Repository map
+
+```text
+.
+|-- configs/                 # Reproducible experiment configurations
+|-- docs/
+|   |-- prompts/             # Four reusable research and review prompts
+|   |-- deliverables/        # Reserved for the later teacher brief and RP
+|   |-- research_vision.md
+|   |-- method_concept.md
+|   |-- engineering_design.md
+|   |-- fair_evaluation_protocol.md
+|   |-- evaluation_plan.md
+|   |-- related_work.md
+|   `-- roadmap.md
+|-- experiments/             # Experiment records and generated artifacts
+|-- references/              # Verified literature notes and bibliography inputs
+|-- src/tacit_agent/         # Typed core research objects
+|-- tests/                   # Unit tests
+`-- pyproject.toml
+```
+
+## Quick start
+
+```bash
+python -m venv .venv
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+pytest
+ruff check .
+```
+
+Run the reproducible pre-experiment:
+
+```bash
+tacit-agent preexperiment --config configs/preexperiment.json
+```
+
+Run the real-data development benchmark:
+
+```bash
+tacit-agent preexperiment --config configs/french25_benchmark.json
+```
+
+Run the optional schema-constrained DeepSeek connectivity test after placing a local key in `.env`:
+
+```bash
+tacit-agent llm-smoke \
+  --config configs/llm.deepseek.json \
+  --output experiments/llm-smoke.json
+```
+
+The local `.env` file is ignored by Git. Only `.env.example` is intended for version control.
+
+The workflow supports temporal label purging, walk-forward model refitting,
+delayed online feedback, sparse model ensembles, training-only cross-validated
+graph priors, transaction costs, configurable execution frequency, provenance
+graphs, and external holdout scripts. The implemented workflow and current
+evidence are described in [docs/engineering_design.md](docs/engineering_design.md),
+[docs/fair_evaluation_protocol.md](docs/fair_evaluation_protocol.md),
+[experiments/preexperiment/report.md](experiments/preexperiment/report.md), and
+[experiments/french25/README.md](experiments/french25/README.md).
+
+## Planned deliverables
+
+Two teacher-facing documents will be developed after the algorithmic design is stabilized:
+
+- a complete scenario and significance-challenge-solution brief;
+- a full research proposal with implementable algorithm and engineering details.
+
+Their intended locations and readiness criteria are documented in [docs/deliverables/README.md](docs/deliverables/README.md).
+
+## Responsible use
+
+Tacit-Agent is an academic research project. Backtests are not evidence of live profitability, and no material in this repository constitutes investment advice.
+
+## License
+
+Copyright is retained by the project author. See [LICENSE](LICENSE).

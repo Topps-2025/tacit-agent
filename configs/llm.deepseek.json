@@ -1,0 +1,40 @@
+{
+  "client": {
+    "entrypoint": "tacit_agent.llm:OpenAICompatibleChatClient",
+    "params": {
+      "base_url": "https://api.deepseek.com",
+      "model": "deepseek-flash",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "env_file": ".env",
+      "timeout_seconds": 60.0,
+      "temperature": 0.0,
+      "max_tokens": 500
+    }
+  },
+  "smoke_request": {
+    "context": {
+      "factor_group": "synthetic-periodic",
+      "observable_pattern": "non-monotonic response in one feature"
+    },
+    "actions": [
+      {"id": "raw-ridge", "representation": "raw", "model": "ridge"},
+      {
+        "id": "periodic-ridge",
+        "representation": "sine-cosine",
+        "model": "ridge"
+      },
+      {
+        "id": "raw-random-forest",
+        "representation": "raw",
+        "model": "random-forest"
+      }
+    ],
+    "evidence": [
+      {
+        "split": "validation-only",
+        "observation": "raw linear residuals change sign repeatedly"
+      }
+    ],
+    "limit": 2
+  }
+}

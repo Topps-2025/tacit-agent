@@ -1,0 +1,39 @@
+project: tacit-agent-stage0
+seed: 7
+
+environment:
+  name: synthetic-heterogeneous-factor-model
+  contexts:
+    - linear-low-noise
+    - nonlinear-threshold
+    - temporal-local-pattern
+  episodes: 200
+  actions_per_episode: 1
+
+action_space:
+  model_families:
+    - linear
+    - gradient-boosted-trees
+    - temporal-convolution
+  representation_operators:
+    - identity
+    - rolling-statistics
+    - frequency-transform
+
+policies:
+  - random
+  - global-bandit
+  - contextual-bandit
+  - oracle
+
+budget:
+  experiment_units: 200
+  equalize_wall_clock: false
+
+evaluation:
+  primary_metrics:
+    - cumulative_reward
+    - discovery_curve_auc
+    - oracle_advantage_capture
+  repetitions: 20
+  confidence_level: 0.95

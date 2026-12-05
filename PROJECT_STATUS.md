@@ -1,0 +1,77 @@
+# Project Status and Evidence Boundary
+
+## Current maturity
+
+Tacit-Agent is at the executable prototype and failure-analysis stage. The repository currently provides:
+
+- a falsifiable capability thesis;
+- a formal vocabulary for contexts, actions, outcomes, and tacit rules;
+- an evaluation plan centered on budgeted discovery and out-of-sample performance;
+- four reusable prompts for topic selection, teacher communication, proposal writing, and algorithm engineering;
+- typed Python schemas and validation tests;
+- a plugin-driven end-to-end workflow for data, representations, models, policies, feedback, backtesting, graph provenance, and constrained LLM proposals;
+- a 10-seed synthetic mechanism experiment with a homogeneous negative control;
+- a leakage-controlled French 25 benchmark with delayed online feedback;
+- a discounted contextual Hedge baseline and graph-tacit adaptive Hedge candidate;
+- reproducible parameter-sweep, reachability, robustness, and independent-holdout scripts.
+
+## Claims that are not yet supported
+
+The project does not yet claim that it:
+
+- improves live or paper-trading returns;
+- outperforms R&D-Agent or other autonomous research systems on real data;
+- extracts reliable tacit knowledge from real financial experiments;
+- provides statistical or regret guarantees under market non-stationarity;
+- robustly outperforms market beta across independent portfolio families;
+- has established a statistically reliable cross-family advantage over a strong
+  online expert baseline.
+
+These statements are target hypotheses, not results.
+
+## Evidence promotion rule
+
+A planned claim may be promoted to a result only when the repository records:
+
+1. the exact dataset version and temporal split;
+2. the action budget and compute budget;
+3. all compared baselines under matched information and resources;
+4. repeated-seed results with uncertainty;
+5. leakage and multiple-testing controls;
+6. the configuration, code revision, and generated artifacts needed to reproduce it.
+
+## Completed mechanism milestone
+
+Stage 0 demonstrates a measurable separation between a context-free global UCB policy and a contextual UCB policy in a controlled heterogeneous environment. Across ten paired seeds, the contextual policy improves test RankIC by 0.0222 with a 95% confidence half-width of 0.0064 and improves the synthetic costed Sharpe ratio by 3.615 with a half-width of 1.778. In a homogeneous negative control, the differences are near zero and confidence intervals cross zero.
+
+These results establish only the mechanism: context-dependent factor-model action selection can recover heterogeneous opportunity under a controlled information set. They do not establish market profitability.
+
+## Real-data milestone and falsification result
+
+The real-data workflow uses official Kenneth French monthly portfolios, a
+chronological 60/20/20 split, forward-label purging, 12-month walk-forward model
+refitting, 20 bps transaction costs, quarterly execution, and one-period delayed
+full-information feedback. Both policies receive the same action catalog and
+realized reward table.
+
+On the Size x Book-to-Market development family, the discounted contextual Hedge
+baseline reaches 3.394 cumulative long-only return, the graph-tacit candidate
+reaches 3.553, and the market benchmark reaches 3.268. This result is explicitly
+development evidence because the online-policy and execution parameters were
+selected on this family.
+
+On Size x Operating Profitability, the candidate remains above the baseline
+(2.195 versus 2.156) but both remain below the market (3.268). This family was
+then used for turnover and reachability diagnosis and is no longer an untouched
+holdout. On the final frozen Size x Prior 12-2 Momentum family, candidate and
+baseline both reach 1.690 versus the 3.268 market benchmark. The graph advantage
+therefore does not generalize under the current action catalog.
+
+## Near-term milestone
+
+The next milestone is a domain-neutral expert-construction and retention layer.
+It must generate stronger factor representation, model, objective, and holding-
+period specialists using training data only; control the resulting multiple-
+testing burden; and freeze all choices before evaluation on a new untouched data
+family. Further tuning of the current selector on the existing three families is
+not valid evidence.

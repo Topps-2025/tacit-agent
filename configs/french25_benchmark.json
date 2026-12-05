@@ -1,0 +1,260 @@
+{
+  "project": "tacit-agent-french25-real-market-benchmark",
+  "output_dir": "experiments/french25",
+  "seeds": [7, 17, 29, 43, 59, 71, 83, 97, 109, 127, 139, 151, 163, 179, 191, 211, 227, 239, 251, 269],
+  "analysis": {
+    "candidate": "graph_tacit_adaptive_hedge",
+    "baseline": "discounted_contextual_hedge",
+    "reference_contextual": "full_validation_contextual",
+    "reference_global": "full_validation_global",
+    "report_metrics": [
+      {"key": "rank_ic_mean", "label": "Test RankIC"},
+      {"key": "sharpe", "label": "Long-short Sharpe"},
+      {"key": "cumulative_return", "label": "Long-short cumulative"},
+      {"key": "long_only_cumulative_return", "label": "Long-only cumulative"},
+      {"key": "benchmark_cumulative_return", "label": "Market cumulative"},
+      {"key": "information_ratio", "label": "Information ratio"},
+      {"key": "annualized_alpha", "label": "Annualized alpha"}
+    ]
+  },
+  "common": {
+    "data_provider": {
+      "entrypoint": "tacit_agent.data:French25MonthlyProvider",
+      "params": {
+        "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_5x5_CSV.zip",
+        "factors_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
+        "cache_dir": "data/french-library",
+        "start_date": "1970-01-01",
+        "weighting": "value"
+      }
+    },
+    "splitter": {
+      "entrypoint": "tacit_agent.data:RatioTemporalSplitter",
+      "params": {"train_fraction": 0.6, "validation_fraction": 0.2}
+    },
+    "descriptor_encoder": {
+      "entrypoint": "tacit_agent.descriptors:CrossValidatedActionPriorEncoder",
+      "params": {
+        "n_splits": 5,
+        "validation_periods": 36,
+        "minimum_train_periods": 180,
+        "label_delay_periods": 1,
+        "shrinkage": 12.0,
+        "stability_penalty": 1.0,
+        "reward_metric": "top_quantile_long_only",
+        "reward_quantile": 0.1,
+        "metadata_fields": ["representation", "model_family"],
+        "seed": 0
+      }
+    },
+    "actions": [
+      {
+        "id": "full-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["return_1m", "momentum_3m", "momentum_12_2", "mean_return_6m", "volatility_6m", "size_rank", "bm_rank", "market_trend_12", "market_vol_12", "smb", "hml"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 10.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "full", "model_family": "linear"}
+      },
+      {
+        "id": "momentum-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["return_1m", "momentum_3m", "momentum_12_2", "mean_return_6m"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 10.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "momentum", "model_family": "linear"}
+      },
+      {
+        "id": "risk-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["volatility_6m", "market_trend_12", "market_vol_12", "smb", "hml"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 10.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "risk", "model_family": "linear"}
+      },
+      {
+        "id": "characteristics-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["size_rank", "bm_rank"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 10.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "characteristics", "model_family": "linear"}
+      },
+      {
+        "id": "value-score",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["bm_rank"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:ConfiguredLinearScoreModel",
+          "params": {"coefficients": {"bm_rank": 1.0}}
+        },
+        "metadata": {"representation": "characteristics", "model_family": "rule"}
+      },
+      {
+        "id": "momentum-score",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["momentum_12_2"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:ConfiguredLinearScoreModel",
+          "params": {"coefficients": {"momentum_12_2": 1.0}}
+        },
+        "metadata": {"representation": "momentum", "model_family": "rule"}
+      },
+      {
+        "id": "low-volatility-score",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["volatility_6m"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:ConfiguredLinearScoreModel",
+          "params": {"coefficients": {"volatility_6m": -1.0}}
+        },
+        "metadata": {"representation": "risk", "model_family": "rule"}
+      },
+      {
+        "id": "full-random-forest",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["return_1m", "momentum_3m", "momentum_12_2", "mean_return_6m", "volatility_6m", "size_rank", "bm_rank", "market_trend_12", "market_vol_12", "smb", "hml"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.ensemble:RandomForestRegressor",
+            "estimator_params": {"n_estimators": 100, "max_depth": 5, "min_samples_leaf": 30, "max_features": 0.7, "random_state": "${seed}", "n_jobs": 1},
+            "standardize": false
+          }
+        },
+        "metadata": {"representation": "full", "model_family": "tree"}
+      },
+      {
+        "id": "full-gradient-boosting",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["return_1m", "momentum_3m", "momentum_12_2", "mean_return_6m", "volatility_6m", "size_rank", "bm_rank", "market_trend_12", "market_vol_12", "smb", "hml"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.ensemble:HistGradientBoostingRegressor",
+            "estimator_params": {"max_iter": 150, "max_depth": 3, "learning_rate": 0.05, "min_samples_leaf": 30, "l2_regularization": 1.0, "random_state": "${seed}"},
+            "standardize": false
+          }
+        },
+        "metadata": {"representation": "full", "model_family": "boosting"}
+      }
+    ],
+    "policies": [
+      {
+        "id": "random",
+        "plugin": {"entrypoint": "tacit_agent.policies:RandomPolicy", "params": {"seed": "${seed}"}}
+      },
+      {
+        "id": "global_ucb",
+        "plugin": {"entrypoint": "tacit_agent.policies:GlobalUCBPolicy", "params": {"exploration": 0.05, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "contextual_ucb",
+        "plugin": {"entrypoint": "tacit_agent.policies:ContextualUCBPolicy", "params": {"exploration": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "contextual_thompson",
+        "plugin": {"entrypoint": "tacit_agent.policies:ContextualThompsonPolicy", "params": {"prior_precision": 1.0, "observation_precision": 25.0, "seed": "${seed}"}}
+      },
+      {
+        "id": "contextual_ucb_ensemble",
+        "plugin": {"entrypoint": "tacit_agent.policies:ContextualUCBPolicy", "params": {"exploration": 0.05, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_shared_linucb",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphSharedLinUCBPolicy", "params": {"exploration": 0.15, "ridge": 1.0, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "direct_evidence_prior_ucb",
+        "plugin": {"entrypoint": "tacit_agent.policies:DirectEvidencePriorUCBPolicy", "params": {"prior_strength": 5.0, "exploration": 0.05, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_tacit_prior_ucb",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphTacitPriorUCBPolicy", "params": {"prior_strength": 5.0, "exploration": 0.05, "direct_weight": 1.0, "abstraction_weight": 1.0, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "hierarchical_graph_tacit_ucb",
+        "plugin": {"entrypoint": "tacit_agent.policies:HierarchicalGraphTacitUCBPolicy", "params": {"prior_strength": 5.0, "pooling_strength": 6.0, "exploration": 0.05, "direct_weight": 1.0, "abstraction_weight": 0.5, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "discounted_contextual_hedge",
+        "plugin": {"entrypoint": "tacit_agent.policies:DiscountedContextualHedgePolicy", "params": {"discount": 0.9, "ensemble_size": 9, "ensemble_temperature": 0.005, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_tacit_adaptive_hedge",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphTacitAdaptiveHedgePolicy", "params": {"discount": 0.9, "prior_weight": 0.25, "transfer_weight": 0.25, "direct_weight": 1.0, "abstraction_weight": 1.0, "ensemble_size": 9, "ensemble_temperature": 0.005, "seed": "${seed}"}}
+      }
+    ],
+    "research_budget": 24,
+    "reuse_evaluations_across_seeds": true,
+    "evaluation_seed": 0,
+    "fit_scope": "global",
+    "refit_on_validation": true,
+    "test_refit_frequency": 12,
+    "label_delay_periods": 1,
+    "deployment_mode": "online",
+    "validation_feedback_mode": "full_information",
+    "online_feedback_mode": "full_information",
+    "selection_reward": {"metric": "top_quantile_long_only", "quantile": 0.1},
+    "reward_sampler": {
+      "entrypoint": "tacit_agent.feedback:DeterministicMeanSampler",
+      "params": {}
+    },
+    "backtester": {
+      "entrypoint": "tacit_agent.evaluation:QuantileLongShortBacktester",
+      "params": {"quantile": 0.1, "transaction_cost_bps": 20.0, "annualization": 12, "rebalance_frequency": 3}
+    },
+    "rule_extractor": {
+      "entrypoint": "tacit_agent.rules:ContrastRuleExtractor",
+      "params": {"minimum_support": 2, "minimum_advantage": 0.005}
+    }
+  },
+  "scenarios": [
+    {
+      "id": "french25-real-market",
+      "description": "Monthly point-in-time prediction across 25 value-weighted size and book-to-market portfolios with the official market return as beta benchmark."
+    }
+  ]
+}

@@ -1,0 +1,347 @@
+{
+  "project": "tacit-agent-contextual-selection-preexperiment",
+  "output_dir": "experiments/preexperiment",
+  "seeds": [7, 17, 29, 43, 59, 71, 83, 97, 109, 127],
+  "analysis": {
+    "candidate": "graph_tacit_prior_ucb",
+    "baseline": "contextual_ucb",
+    "reference_contextual": "full_validation_contextual",
+    "reference_global": "full_validation_global",
+    "report_metrics": [
+      {"key": "rank_ic_mean", "label": "Test RankIC"},
+      {"key": "sharpe", "label": "Test Sharpe"},
+      {"key": "cumulative_return", "label": "Long-short cumulative"},
+      {"key": "long_only_cumulative_return", "label": "Long-only cumulative"},
+      {"key": "benchmark_cumulative_return", "label": "Beta cumulative"},
+      {"key": "information_ratio", "label": "Information ratio"},
+      {"key": "annualized_alpha", "label": "Annualized alpha"}
+    ]
+  },
+  "common": {
+    "data_provider": {
+      "entrypoint": "tacit_agent.data:SyntheticPanelProvider",
+      "params": {
+        "seed": "${seed}",
+        "periods": 240,
+        "assets": 80,
+        "feature_names": ["x0", "x1", "x2", "x3", "x4", "x5"],
+        "noise_std": 0.025,
+        "context_persistence": 0.55,
+        "context_schedule": "balanced_blocks",
+        "contexts": [
+          {
+            "name": "linear",
+            "probability": 1.0,
+            "signal_terms": [
+              {"type": "linear", "feature": "x0", "coefficient": 0.012}
+            ]
+          },
+          {
+            "name": "interaction",
+            "probability": 1.0,
+            "signal_terms": [
+              {
+                "type": "product",
+                "features": ["x0", "x1"],
+                "coefficient": 0.012
+              }
+            ]
+          },
+          {
+            "name": "hinge",
+            "probability": 1.0,
+            "signal_terms": [
+              {
+                "type": "hinge",
+                "feature": "x2",
+                "threshold": 0.0,
+                "side": "positive",
+                "coefficient": 0.018
+              }
+            ]
+          },
+          {
+            "name": "periodic",
+            "probability": 1.0,
+            "signal_terms": [
+              {
+                "type": "sine",
+                "feature": "x3",
+                "frequency": 2.0,
+                "coefficient": 0.012
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "splitter": {
+      "entrypoint": "tacit_agent.data:RatioTemporalSplitter",
+      "params": {"train_fraction": 0.5, "validation_fraction": 0.25}
+    },
+    "descriptor_encoder": {
+      "entrypoint": "tacit_agent.descriptors:RepresentationDiagnosticEncoder",
+      "params": {
+        "probes": [
+          {
+            "id": "raw",
+            "operator": {
+              "entrypoint": "tacit_agent.factors:IdentityOperator",
+              "params": {"columns": ["x0", "x1", "x2", "x3", "x4", "x5"]}
+            }
+          },
+          {
+            "id": "interaction",
+            "operator": {
+              "entrypoint": "tacit_agent.factors:InteractionOperator",
+              "params": {"pairs": [["x0", "x1"]], "include_original": false}
+            }
+          },
+          {
+            "id": "hinge",
+            "operator": {
+              "entrypoint": "tacit_agent.factors:HingeOperator",
+              "params": {
+                "feature": "x2",
+                "thresholds": [0.0],
+                "include_original": false
+              }
+            }
+          },
+          {
+            "id": "periodic",
+            "operator": {
+              "entrypoint": "tacit_agent.factors:SineOperator",
+              "params": {
+                "feature": "x3",
+                "frequencies": [2.0],
+                "include_original": false
+              }
+            }
+          }
+        ],
+        "metadata_fields": ["representation", "model_family"],
+        "absolute_correlation": true
+      }
+    },
+    "actions": [
+      {
+        "id": "raw-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["x0", "x1", "x2", "x3", "x4", "x5"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 1.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "raw", "model_family": "linear"}
+      },
+      {
+        "id": "interaction-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:InteractionOperator",
+          "params": {"pairs": [["x0", "x1"]], "include_original": false}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 1.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "interaction", "model_family": "linear"}
+      },
+      {
+        "id": "hinge-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:HingeOperator",
+          "params": {
+            "feature": "x2",
+            "thresholds": [0.0],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 1.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "hinge", "model_family": "linear"}
+      },
+      {
+        "id": "periodic-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:SineOperator",
+          "params": {
+            "feature": "x3",
+            "frequencies": [2.0],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 1.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "periodic", "model_family": "linear"}
+      },
+      {
+        "id": "raw-random-forest",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["x0", "x1", "x2", "x3", "x4", "x5"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.ensemble:RandomForestRegressor",
+            "estimator_params": {
+              "n_estimators": 40,
+              "max_depth": 4,
+              "min_samples_leaf": 40,
+              "max_features": 1.0,
+              "random_state": "${seed}",
+              "n_jobs": 1
+            },
+            "standardize": false
+          }
+        },
+        "metadata": {"representation": "raw", "model_family": "tree"}
+      }
+    ],
+    "policies": [
+      {
+        "id": "random",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:RandomPolicy",
+          "params": {"seed": "${seed}"}
+        }
+      },
+      {
+        "id": "global_ucb",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:GlobalUCBPolicy",
+          "params": {"exploration": 0.05, "seed": "${seed}"}
+        }
+      },
+      {
+        "id": "contextual_ucb",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:ContextualUCBPolicy",
+          "params": {"exploration": 0.05, "seed": "${seed}"}
+        }
+      },
+      {
+        "id": "contextual_thompson",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:ContextualThompsonPolicy",
+          "params": {
+            "prior_precision": 1.0,
+            "observation_precision": 25.0,
+            "seed": "${seed}"
+          }
+        }
+      },
+      {
+        "id": "graph_shared_linucb",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:GraphSharedLinUCBPolicy",
+          "params": {
+            "exploration": 0.15,
+            "ridge": 1.0,
+            "seed": "${seed}"
+          }
+        }
+      },
+      {
+        "id": "graph_tacit_prior_ucb",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:GraphTacitPriorUCBPolicy",
+          "params": {
+            "prior_strength": 5.0,
+            "exploration": 0.05,
+            "seed": "${seed}"
+          }
+        }
+      }
+    ],
+    "research_budget": 20,
+    "fit_scope": "per_context",
+    "refit_on_validation": false,
+    "test_refit_frequency": 0,
+    "reward_sampler": {
+      "entrypoint": "tacit_agent.feedback:BootstrapMeanSampler",
+      "params": {"sample_size": 5, "seed": "${seed}"}
+    },
+    "backtester": {
+      "entrypoint": "tacit_agent.evaluation:QuantileLongShortBacktester",
+      "params": {
+        "quantile": 0.2,
+        "transaction_cost_bps": 5.0,
+        "annualization": 252
+      }
+    },
+    "rule_extractor": {
+      "entrypoint": "tacit_agent.rules:ContrastRuleExtractor",
+      "params": {"minimum_support": 3, "minimum_advantage": 0.01}
+    }
+  },
+  "scenarios": [
+    {
+      "id": "heterogeneous",
+      "description": "The best representation-model action changes with observable context."
+    },
+    {
+      "id": "homogeneous-negative-control",
+      "description": "All contexts share the same linear data-generating process.",
+      "override": {
+        "data_provider": {
+          "params": {
+            "contexts": [
+              {
+                "name": "context-a",
+                "probability": 1.0,
+                "signal_terms": [
+                  {"type": "linear", "feature": "x0", "coefficient": 0.012}
+                ]
+              },
+              {
+                "name": "context-b",
+                "probability": 1.0,
+                "signal_terms": [
+                  {"type": "linear", "feature": "x0", "coefficient": 0.012}
+                ]
+              },
+              {
+                "name": "context-c",
+                "probability": 1.0,
+                "signal_terms": [
+                  {"type": "linear", "feature": "x0", "coefficient": 0.012}
+                ]
+              },
+              {
+                "name": "context-d",
+                "probability": 1.0,
+                "signal_terms": [
+                  {"type": "linear", "feature": "x0", "coefficient": 0.012}
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
