@@ -1,6 +1,6 @@
 {
   "project": "tacit-agent-catalog-policy-frozen-holdout-suite-v1",
-  "algorithm_commit": "be84844",
+  "algorithm_commit": "19d4749",
   "base_config": "french25_benchmark.json",
   "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-holdout-suite-v1",
   "seeds": [7],
