@@ -19,6 +19,7 @@ dist/
 # Editors and operating systems
 .idea/
 .vscode/
+.obsidian/
 .DS_Store
 Thumbs.db
 
@@ -43,6 +44,7 @@ wandb/
 !experiments/french25/
 experiments/french25/*
 !experiments/french25/README.md
+!experiments/french25/final-holdout-size-investment-discovery.json
 experiments/preexperiment/graphs/
 experiments/llm-smoke.json
 !experiments/expert-discovery/

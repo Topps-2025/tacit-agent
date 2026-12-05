@@ -47,6 +47,30 @@ and retain stronger factor/model/holding-period specialists under a training-onl
 multiple-testing protocol. A new untouched dataset is required before any renewed
 generalization claim.
 
+## Frozen Size x Investment discovery holdout
+
+The expert-discovery protocol was frozen and pushed at commit `8c8fbd6` before
+the Size x Investment family was evaluated. The run used the same 408/136/136
+monthly split, 20 bps quarterly execution protocol, and pre-registered
+12-candidate discovery budget.
+
+No generated expert survived the training-only BH-FDR retention rule. On the
+test period, graph-tacit adaptive Hedge improved long-only cumulative return over
+discounted contextual Hedge by 0.0833 (3.0487 versus 2.9654), but remained below
+the market benchmark at 3.2676. Candidate-minus-market was -0.2189. The result is
+therefore a selector-level improvement but a failed end-to-end capability claim.
+
+The complete frozen output is tracked in
+`final-holdout-size-investment-discovery.json`. This family is now consumed and
+must not be reused for tuning or another headline holdout.
+
+The failure identifies a structural limitation: the first discovery grammar
+asked standalone unary transforms to beat strong multi-feature incumbents. The
+next algorithmic iteration must construct residual augmentations of parent
+experts, preserve parent features, and test the incremental branch contribution
+on later folds. That revised method must be evaluated on a different untouched
+family.
+
 ## Reproduction
 
 ```bash

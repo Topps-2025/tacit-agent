@@ -1,0 +1,1093 @@
+{
+  "status": "frozen_independent_holdout",
+  "algorithm_commit": "8c8fbd66bc593153cf8566e57c59f1f21a5430c7",
+  "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_INV_5x5_CSV.zip",
+  "secondary_rank_feature": "investment_rank",
+  "hyperparameters_changed_after_holdout": false,
+  "dates": {
+    "train": 408,
+    "validation": 136,
+    "test": 136
+  },
+  "expert_discovery": {
+    "retained_action_ids": [],
+    "proposal_dates": 311,
+    "validation_dates": 96,
+    "records": [
+      {
+        "action_id": "discovered-hinge-262d4f83be",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:HingeOperator",
+          "params": {
+            "feature": "market_vol_12",
+            "thresholds": [
+              0.031588044343620655,
+              0.040938042617268994,
+              0.051300034703751024
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "hinge",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.18540017855451355,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-hinge-262d4f83be",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": 0.003242050000000001,
+            "raw_p_value": 0.28,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-262d4f83be",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-262d4f83be",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.003918272727272725,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-262d4f83be",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.007655477272727274,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-hinge-be0e55d0a0",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:HingeOperator",
+          "params": {
+            "feature": "return_1m",
+            "thresholds": [
+              -0.020171500000000002,
+              0.012987,
+              0.045071
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "hinge",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.17854351400999613,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-hinge-be0e55d0a0",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.01345243333333333,
+            "raw_p_value": 1.0,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-be0e55d0a0",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-be0e55d0a0",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.0058999545454545416,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-be0e55d0a0",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.008015250000000002,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-periodic-7509c2c3dc",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:SineOperator",
+          "params": {
+            "feature": "return_1m",
+            "frequencies": [
+              0.5,
+              1.0,
+              2.0
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "periodic",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.16036732389043779,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-periodic-7509c2c3dc",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.012682866666666664,
+            "raw_p_value": 1.0,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-7509c2c3dc",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-7509c2c3dc",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.005243363636363633,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-7509c2c3dc",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.0064704772727272744,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-periodic-62e2c4a3f9",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:SineOperator",
+          "params": {
+            "feature": "hml",
+            "frequencies": [
+              0.5,
+              1.0,
+              2.0
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "periodic",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.15907130174358544,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-periodic-62e2c4a3f9",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": 0.003242050000000001,
+            "raw_p_value": 0.328,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-62e2c4a3f9",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-62e2c4a3f9",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.003918272727272725,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-62e2c4a3f9",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.007655477272727274,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-hinge-9f053bad32",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:HingeOperator",
+          "params": {
+            "feature": "momentum_12_2",
+            "thresholds": [
+              -0.0016473415561996663,
+              0.13779246304511927,
+              0.25632134525834616
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "hinge",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.15214831775485305,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-hinge-9f053bad32",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.008181366666666667,
+            "raw_p_value": 1.0,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-9f053bad32",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-9f053bad32",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.014011431818181817,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-9f053bad32",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.008546068181818186,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-hinge-f761db5c5e",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:HingeOperator",
+          "params": {
+            "feature": "volatility_6m",
+            "thresholds": [
+              0.03133088214313411,
+              0.04282321671087628,
+              0.05935245648428484
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "hinge",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.1508617139256945,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-hinge-f761db5c5e",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.014830199999999997,
+            "raw_p_value": 1.0,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-f761db5c5e",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-f761db5c5e",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.014429988636363631,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-f761db5c5e",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.012810204545454545,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-interaction-adb96f836d",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:InteractionOperator",
+          "params": {
+            "pairs": [
+              [
+                "return_1m",
+                "hml"
+              ]
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "interaction",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.1490573716418205,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-interaction-adb96f836d",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.0080814,
+            "raw_p_value": 1.0,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-interaction-adb96f836d",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-interaction-adb96f836d",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.005405772727272724,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-interaction-adb96f836d",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.015904363636363637,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-hinge-01be733150",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:HingeOperator",
+          "params": {
+            "feature": "market_trend_12",
+            "thresholds": [
+              0.001924999999999999,
+              0.011674999999999998,
+              0.018841666666666666
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "hinge",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.14754108068573657,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-hinge-01be733150",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": 0.003242050000000001,
+            "raw_p_value": 0.318,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-01be733150",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-01be733150",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.003918272727272725,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-01be733150",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.007655477272727274,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-hinge-a3939b3ba0",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:HingeOperator",
+          "params": {
+            "feature": "hml",
+            "thresholds": [
+              -0.0116,
+              0.0049,
+              0.018500000000000003
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "hinge",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.14311316839835558,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-hinge-a3939b3ba0",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": 0.003242050000000001,
+            "raw_p_value": 0.304,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-a3939b3ba0",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-a3939b3ba0",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.003918272727272725,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-hinge-a3939b3ba0",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.007655477272727274,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-periodic-e2fccd4652",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:SineOperator",
+          "params": {
+            "feature": "market_vol_12",
+            "frequencies": [
+              0.5,
+              1.0,
+              2.0
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "periodic",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.1415767938539746,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-periodic-e2fccd4652",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": 0.003242050000000001,
+            "raw_p_value": 0.296,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-e2fccd4652",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-e2fccd4652",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.003918272727272725,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-e2fccd4652",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.007655477272727274,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-periodic-235ce76fd1",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:SineOperator",
+          "params": {
+            "feature": "volatility_6m",
+            "frequencies": [
+              0.5,
+              1.0,
+              2.0
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "periodic",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.14112494552885343,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-periodic-235ce76fd1",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.014830199999999997,
+            "raw_p_value": 1.0,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-235ce76fd1",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-235ce76fd1",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.014429988636363631,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-235ce76fd1",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.013303999999999998,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      },
+      {
+        "action_id": "discovered-periodic-cd32f5c196",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:SineOperator",
+          "params": {
+            "feature": "market_trend_12",
+            "frequencies": [
+              0.5,
+              1.0,
+              2.0
+            ],
+            "include_original": false
+          }
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {
+              "alpha": 10.0
+            },
+            "standardize": true
+          }
+        },
+        "metadata": {
+          "representation": "periodic",
+          "model_family": "linear",
+          "origin": "training_only_discovery",
+          "parent_action_ids": [
+            "characteristics-ridge",
+            "full-ridge",
+            "momentum-ridge",
+            "risk-ridge"
+          ]
+        },
+        "status": "rejected",
+        "proposal_score": 0.14043014505450124,
+        "proposal_reason": "proposal-window representation diagnostic",
+        "parent_action_ids": [
+          "characteristics-ridge",
+          "full-ridge",
+          "momentum-ridge",
+          "risk-ridge"
+        ],
+        "supporting_contexts": [],
+        "tests": [
+          {
+            "action_id": "discovered-periodic-cd32f5c196",
+            "context_id": "bear__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": 0.003242050000000001,
+            "raw_p_value": 0.27,
+            "observations": 30,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-cd32f5c196",
+            "context_id": "bear__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": 0.0,
+            "raw_p_value": 1.0,
+            "observations": 0,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-cd32f5c196",
+            "context_id": "bull__high-vol",
+            "incumbent_action_id": "momentum-score",
+            "effect": -0.003918272727272725,
+            "raw_p_value": 1.0,
+            "observations": 44,
+            "adjusted_p_value": 1.0
+          },
+          {
+            "action_id": "discovered-periodic-cd32f5c196",
+            "context_id": "bull__low-vol",
+            "incumbent_action_id": "full-ridge",
+            "effect": -0.007655477272727274,
+            "raw_p_value": 1.0,
+            "observations": 22,
+            "adjusted_p_value": 1.0
+          }
+        ]
+      }
+    ]
+  },
+  "policies": {
+    "discounted_contextual_hedge": {
+      "rank_ic_mean": 0.009072398190045246,
+      "rank_ic_std": 0.3495518575846655,
+      "rank_ic_ir": 0.08990857448296186,
+      "cumulative_return": 0.035475361924281135,
+      "annualized_return": 0.005282971675375181,
+      "annualized_volatility": 0.06657074303347232,
+      "sharpe": 0.07935876084061219,
+      "max_drawdown": -0.28135033205917215,
+      "average_turnover": 0.3501239334690203,
+      "long_only_cumulative_return": 2.965411326366026,
+      "long_only_annualized_return": 0.13925796453052763,
+      "long_only_sharpe": 0.7481213783903521,
+      "long_only_max_drawdown": -0.22525624002396705,
+      "long_only_average_turnover": 0.3330946483399683,
+      "benchmark_cumulative_return": 3.2675957625920677,
+      "benchmark_annualized_return": 0.1408235294117647,
+      "benchmark_sharpe": 0.9021311468107621,
+      "benchmark_max_drawdown": -0.2484493224703468,
+      "benchmark_average_turnover": 0.007352941176470588,
+      "active_cumulative_return": -0.0551086523001304,
+      "annualized_active_return": -0.0015655648812370531,
+      "information_ratio": -0.01888710051116409,
+      "market_beta": 1.0699916684551427,
+      "annualized_alpha": -0.01142203866250835,
+      "observations": 136.0,
+      "decision_count": 136
+    },
+    "graph_tacit_adaptive_hedge": {
+      "rank_ic_mean": 0.011962669683257921,
+      "rank_ic_std": 0.3531993074408666,
+      "rank_ic_ir": 0.11732724979386086,
+      "cumulative_return": 0.0461490624689036,
+      "annualized_return": 0.0062923672843757,
+      "annualized_volatility": 0.06819539381964625,
+      "sharpe": 0.09226968174737553,
+      "max_drawdown": -0.2513859203122679,
+      "average_turnover": 0.3461873130274758,
+      "long_only_cumulative_return": 3.048694484868845,
+      "long_only_annualized_return": 0.13950284150015757,
+      "long_only_sharpe": 0.7877441992065892,
+      "long_only_max_drawdown": -0.22525624002396705,
+      "long_only_average_turnover": 0.3254779899172627,
+      "benchmark_cumulative_return": 3.2675957625920677,
+      "benchmark_annualized_return": 0.1408235294117647,
+      "benchmark_sharpe": 0.9021311468107621,
+      "benchmark_max_drawdown": -0.2484493224703468,
+      "benchmark_average_turnover": 0.007352941176470588,
+      "active_cumulative_return": -0.05284298138905019,
+      "annualized_active_return": -0.0013206879116071648,
+      "information_ratio": -0.015859686362360913,
+      "market_beta": 1.0012203408681348,
+      "annualized_alpha": -0.0014925406197433128,
+      "observations": 136.0,
+      "decision_count": 136
+    }
+  },
+  "candidate_minus_baseline": {
+    "long_only_cumulative_return": 0.08328315850281909,
+    "information_ratio": 0.0030274141488031772,
+    "annualized_alpha": 0.009929498042765036,
+    "rank_ic_mean": 0.0028902714932126754
+  },
+  "candidate_minus_market": -0.21890127772322288,
+  "baseline_minus_market": -0.30218443622604196
+}

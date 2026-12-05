@@ -89,3 +89,18 @@ model, objective, and holding-period mutations; compare graph/tacit-guided
 proposal ordering against flat search under the same proposal and fit budgets;
 and freeze the design before evaluation on a new untouched real-data family.
 Further tuning on the three previously used French families is not valid evidence.
+
+## Frozen expert-discovery holdout result
+
+The first discovery design was frozen at commit `8c8fbd6` and evaluated once on
+the previously untouched Size x Investment family. None of the 12 proposed unary
+experts passed training-only BH-FDR retention. The graph-tacit policy still
+improved long-only cumulative return over discounted contextual Hedge by 0.0833
+and annualized alpha by 0.0099, but its cumulative 3.0487 remained below the
+market's 3.2676. The end-to-end advantage criterion therefore remains unmet.
+
+This result falsifies the current real-data branch-construction assumption rather
+than the synthetic allocation mechanism. Standalone transformed features are too
+weak a comparison object against full multi-feature incumbents. The next valid
+iteration is residual parent augmentation with incremental OOS tests. Size x
+Investment is now consumed and cannot be used to tune or revalidate that change.
