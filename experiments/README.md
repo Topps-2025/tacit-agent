@@ -20,3 +20,8 @@ The real-data development benchmark is defined by
 `configs/french25_benchmark.json`. Generated French 25 artifacts are intentionally
 ignored by Git; the evidence boundary and frozen holdout summary are documented in
 `experiments/french25/README.md`.
+
+The typed-router holdout suite is preregistered in
+`configs/french_typed_router_holdout_suite.json`. Its runner refuses to
+overwrite existing evidence and verifies that the frozen algorithm paths still
+match the declared algorithm commit before loading any holdout data.

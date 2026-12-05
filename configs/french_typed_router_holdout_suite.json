@@ -1,0 +1,44 @@
+{
+  "project": "tacit-agent-typed-router-frozen-holdout-suite-v1",
+  "algorithm_commit": "3174059",
+  "base_manifest": "french_typed_router_probe.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-typed-router-holdout-suite-v1",
+  "seeds": [7],
+  "frozen_paths": [
+    "src/tacit_agent",
+    "configs/french25_benchmark.json",
+    "configs/french_typed_router_probe.json"
+  ],
+  "families": [
+    {
+      "id": "beta",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_BETA_5x5_CSV.zip",
+      "secondary_rank_feature": "beta_rank"
+    },
+    {
+      "id": "accruals",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_AC_5x5_CSV.zip",
+      "secondary_rank_feature": "accruals_rank"
+    },
+    {
+      "id": "residual-variance",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_RESVAR_5x5_CSV.zip",
+      "secondary_rank_feature": "residual_variance_rank"
+    }
+  ],
+  "primary_endpoint": "equal-weight monthly long-only net return across every preregistered family",
+  "family_selection_rule": "all families are included with equal weight; no post-result exclusions",
+  "failure_rule": "a failure is retained and cannot be converted into development evidence for the same claim",
+  "minimum_annualized_difference": {
+    "candidate-minus-strong-baseline": 0.005,
+    "candidate-minus-market-beta": 0.005
+  },
+  "bootstrap": {
+    "annualization": 12,
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}
