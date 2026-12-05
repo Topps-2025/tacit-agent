@@ -156,16 +156,20 @@ The following additions require a new plugin but no workflow changes:
 
 ## Current limitations
 
-The base action catalog remains deliberately small. The new discovery layer can
+The base action catalog remains deliberately small. The discovery layer can
 compose identity, interaction, hinge, and periodic representations with configured
-model templates, but it does not yet mutate objectives, horizons, or execution
-rules and does not yet accept LLM-generated typed candidates. Development results show
+model templates. After the frozen Investment failure, branch construction was
+changed from standalone transforms to parent-preserving feature unions. A parent
+model produces proposal-window residuals; atomic mutations are ranked against
+those residuals and then accepted or rejected only on later purged folds. The
+system does not yet mutate objectives, horizons, or execution rules and does not
+yet accept LLM-generated typed candidates. Development results show
 that graph priors and group transfer can improve over a strong online expert
 baseline, but the improvement does not survive the frozen size-momentum holdout.
 The system therefore does not establish live profitability, capacity,
 market-impact robustness, or cross-family tacit-rule transfer. The next bottleneck
-is replacing the current proposal-window correlation diagnostic with graph/tacit
-transfer learned from prior tasks, followed by a frozen real-data holdout. The
-current synthetic benchmark already separates evidence-guided from target-blind
-flat search under the same grammar and three-candidate budget; it does not yet
-show cross-task tacit transfer.
+is adding graph/tacit transfer learned from prior tasks, then freezing the revised
+residual-augmentation design for a new real-data holdout. Synthetic benchmarks
+separate both evidence-guided from target-blind allocation and residual
+augmentation from standalone mutation under matched budgets; they do not yet
+show cross-task tacit transfer or renewed real-data superiority.

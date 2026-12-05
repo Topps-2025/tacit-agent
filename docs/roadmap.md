@@ -32,8 +32,11 @@ Allow the planner to propose new branches using a typed operator library. Introd
 representation-model experts on a proposal window, and later purged OOS evidence
 with BH-FDR determines retention. Under an identical three-candidate budget,
 proposal-window evidence guidance outperforms target-blind flat allocation on the
-synthetic benchmark. The remaining step is cross-task graph/tacit transfer rather
-than same-task correlation guidance.
+synthetic benchmark. A frozen real holdout then rejected every standalone
+mutation, motivating parent-preserving residual augmentation. The revised method
+retains the intended nonlinear branches in every seed of a mixed-signal synthetic
+benchmark. The remaining steps are cross-task graph/tacit transfer and a new
+untouched real holdout.
 
 ## Stage 4: Bounded harness evolution
 

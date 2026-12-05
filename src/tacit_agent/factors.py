@@ -2,10 +2,52 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 import pandas as pd
+
+from tacit_agent.plugins import instantiate
+
+
+@dataclass(slots=True)
+class FeatureUnionOperator:
+    """Fit atomic child operators and concatenate their feature branches."""
+
+    operators: list[dict[str, Any]]
+    prefix_outputs: bool = True
+    _fitted_operators: list[Any] = field(default_factory=list, init=False, repr=False)
+
+    def fit(
+        self, frame: pd.DataFrame, feature_columns: tuple[str, ...]
+    ) -> "FeatureUnionOperator":
+        if not self.operators:
+            raise ValueError("feature union requires at least one child operator")
+        self._fitted_operators = []
+        for operator_spec in self.operators:
+            operator = instantiate(operator_spec)
+            operator.fit(frame, feature_columns)
+            self._fitted_operators.append(operator)
+        return self
+
+    def transform(
+        self, frame: pd.DataFrame, feature_columns: tuple[str, ...]
+    ) -> pd.DataFrame:
+        if not self._fitted_operators:
+            raise RuntimeError("feature union has not been fitted")
+        branches: list[pd.DataFrame] = []
+        for branch_index, operator in enumerate(self._fitted_operators):
+            transformed = operator.transform(frame, feature_columns)
+            if self.prefix_outputs:
+                transformed = transformed.rename(
+                    columns={
+                        column: f"branch_{branch_index}__{column}"
+                        for column in transformed.columns
+                    }
+                )
+            branches.append(transformed)
+        return pd.concat(branches, axis=1)
 
 
 @dataclass(slots=True)

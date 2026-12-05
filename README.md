@@ -25,7 +25,9 @@ The repository now contains an executable plugin-driven prototype, deterministic
 unit tests, synthetic mechanism experiments, and a real-data French 25 benchmark.
 It also includes a leakage-safe expert-discovery layer that composes typed factor
 operators and model templates, then retains candidates using later purged OOS
-folds, paired block-bootstrap tests, and Benjamini-Hochberg FDR control.
+folds, paired block-bootstrap tests, and Benjamini-Hochberg FDR control. The
+current branch-expansion design preserves a strong parent representation and
+ranks atomic augmentations against the parent's proposal-window residuals.
 The real-data evidence is mixed: the graph candidate improves over a strong online
 expert baseline on the development family, but the advantage does not survive the
 frozen size-momentum holdout and neither method robustly beats market beta across
@@ -74,6 +76,12 @@ Run the fixed-catalog, flat-search, and evidence-guided expert-discovery benchma
 
 ```bash
 python scripts/evaluate_expert_discovery.py
+```
+
+Run the standalone-mutation versus residual-parent-augmentation benchmark:
+
+```bash
+python scripts/evaluate_residual_augmentation.py
 ```
 
 Run the real-data development benchmark:

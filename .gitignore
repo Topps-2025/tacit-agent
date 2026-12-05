@@ -50,3 +50,6 @@ experiments/llm-smoke.json
 !experiments/expert-discovery/
 experiments/expert-discovery/*
 !experiments/expert-discovery/README.md
+!experiments/residual-augmentation/
+experiments/residual-augmentation/*
+!experiments/residual-augmentation/README.md

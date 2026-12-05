@@ -80,6 +80,8 @@ class CompositionalExpertGenerator:
     max_candidates: int = 32
     maximum_interactions: int = 24
     ranking: str = "diagnostic"
+    augmentation_base_operator: dict[str, Any] | None = None
+    residual_parent_action_id: str | None = None
 
     def __post_init__(self) -> None:
         allowed = {"identity", "interaction", "hinge", "sine"}
@@ -90,8 +92,14 @@ class CompositionalExpertGenerator:
             raise ValueError("model_templates must not be empty")
         if self.max_candidates <= 0 or self.maximum_interactions < 0:
             raise ValueError("candidate limits must be positive")
-        if self.ranking not in {"diagnostic", "canonical"}:
-            raise ValueError("ranking must be 'diagnostic' or 'canonical'")
+        if self.ranking not in {"diagnostic", "residual_diagnostic", "canonical"}:
+            raise ValueError(
+                "ranking must be 'diagnostic', 'residual_diagnostic', or 'canonical'"
+            )
+        if self.ranking == "residual_diagnostic" and not self.residual_parent_action_id:
+            raise ValueError(
+                "residual_parent_action_id is required for residual_diagnostic ranking"
+            )
         if any(not 0 < value < 1 for value in self.hinge_quantiles):
             raise ValueError("hinge_quantiles must lie in (0, 1)")
 
@@ -100,14 +108,16 @@ class CompositionalExpertGenerator:
         panel: PanelData,
         frame: pd.DataFrame,
         operator_spec: dict[str, Any],
+        target: pd.Series | None = None,
     ) -> float:
         operator = instantiate(operator_spec)
         operator.fit(frame, panel.feature_columns)
         transformed = operator.transform(frame, panel.feature_columns)
         context_scores: list[float] = []
+        score_target = frame[panel.target_column] if target is None else target
         for _, subset in frame.groupby(panel.context_column, sort=True):
             features = transformed.loc[subset.index]
-            correlations = features.corrwith(subset[panel.target_column]).replace(
+            correlations = features.corrwith(score_target.loc[subset.index]).replace(
                 [np.inf, -np.inf], np.nan
             )
             value = correlations.abs().max()
@@ -116,18 +126,31 @@ class CompositionalExpertGenerator:
 
     def _operator_specs(
         self, panel: PanelData, proposal_frame: pd.DataFrame
-    ) -> list[tuple[str, dict[str, Any]]]:
-        specs: list[tuple[str, dict[str, Any]]] = []
+    ) -> list[tuple[str, dict[str, Any], dict[str, Any]]]:
+        specs: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
         features = list(panel.feature_columns)
-        if "identity" in self.operator_families:
-            specs.append(
-                (
-                    "identity",
-                    {
-                        "entrypoint": "tacit_agent.factors:IdentityOperator",
-                        "params": {"columns": features},
+
+        def add_spec(representation: str, mutation: dict[str, Any]) -> None:
+            action_operator = mutation
+            action_representation = representation
+            if self.augmentation_base_operator is not None:
+                action_operator = {
+                    "entrypoint": "tacit_agent.factors:FeatureUnionOperator",
+                    "params": {
+                        "operators": [self.augmentation_base_operator, mutation],
+                        "prefix_outputs": True,
                     },
-                )
+                }
+                action_representation = f"{representation}_augmentation"
+            specs.append((action_representation, action_operator, mutation))
+
+        if "identity" in self.operator_families:
+            add_spec(
+                "identity",
+                {
+                    "entrypoint": "tacit_agent.factors:IdentityOperator",
+                    "params": {"columns": features},
+                },
             )
         if "interaction" in self.operator_families:
             pairs = [
@@ -136,17 +159,15 @@ class CompositionalExpertGenerator:
                 for right in features[left_index + 1 :]
             ][: self.maximum_interactions]
             for left, right in pairs:
-                specs.append(
-                    (
-                        "interaction",
-                        {
-                            "entrypoint": "tacit_agent.factors:InteractionOperator",
-                            "params": {
-                                "pairs": [[left, right]],
-                                "include_original": self.include_original,
-                            },
+                add_spec(
+                    "interaction",
+                    {
+                        "entrypoint": "tacit_agent.factors:InteractionOperator",
+                        "params": {
+                            "pairs": [[left, right]],
+                            "include_original": self.include_original,
                         },
-                    )
+                    },
                 )
         if "hinge" in self.operator_families:
             for feature in features:
@@ -156,35 +177,62 @@ class CompositionalExpertGenerator:
                         for quantile in self.hinge_quantiles
                     }
                 )
-                specs.append(
-                    (
-                        "hinge",
-                        {
-                            "entrypoint": "tacit_agent.factors:HingeOperator",
-                            "params": {
-                                "feature": feature,
-                                "thresholds": thresholds,
-                                "include_original": self.include_original,
-                            },
+                add_spec(
+                    "hinge",
+                    {
+                        "entrypoint": "tacit_agent.factors:HingeOperator",
+                        "params": {
+                            "feature": feature,
+                            "thresholds": thresholds,
+                            "include_original": self.include_original,
                         },
-                    )
+                    },
                 )
         if "sine" in self.operator_families:
             for feature in features:
-                specs.append(
-                    (
-                        "periodic",
-                        {
-                            "entrypoint": "tacit_agent.factors:SineOperator",
-                            "params": {
-                                "feature": feature,
-                                "frequencies": self.sine_frequencies,
-                                "include_original": self.include_original,
-                            },
+                add_spec(
+                    "periodic",
+                    {
+                        "entrypoint": "tacit_agent.factors:SineOperator",
+                        "params": {
+                            "feature": feature,
+                            "frequencies": self.sine_frequencies,
+                            "include_original": self.include_original,
                         },
-                    )
+                    },
                 )
         return specs
+
+    def _proposal_residuals(
+        self,
+        panel: PanelData,
+        proposal_frame: pd.DataFrame,
+        base_actions: tuple[ActionDefinition, ...],
+    ) -> pd.Series | None:
+        if self.ranking != "residual_diagnostic":
+            return None
+        parent = next(
+            (
+                action
+                for action in base_actions
+                if action.action_id == self.residual_parent_action_id
+            ),
+            None,
+        )
+        if parent is None:
+            raise ValueError(
+                f"unknown residual parent action: {self.residual_parent_action_id}"
+            )
+        operator = instantiate(parent.operator)
+        model = instantiate(parent.model)
+        operator.fit(proposal_frame, panel.feature_columns)
+        features = operator.transform(proposal_frame, panel.feature_columns)
+        model.fit(features, proposal_frame[panel.target_column])
+        predictions = model.predict(features)
+        return pd.Series(
+            proposal_frame[panel.target_column].to_numpy(dtype=float) - predictions,
+            index=proposal_frame.index,
+        )
 
     def generate(
         self,
@@ -194,15 +242,20 @@ class CompositionalExpertGenerator:
     ) -> tuple[ExpertProposal, ...]:
         existing = {_action_signature(action) for action in base_actions}
         proposals: list[ExpertProposal] = []
+        residuals = self._proposal_residuals(panel, proposal_frame, base_actions)
         scored_operators = [
             (
                 representation,
                 operator_spec,
-                self._operator_score(panel, proposal_frame, operator_spec)
-                if self.ranking == "diagnostic"
+                self._operator_score(
+                    panel, proposal_frame, diagnostic_spec, target=residuals
+                )
+                if self.ranking in {"diagnostic", "residual_diagnostic"}
                 else 0.0,
             )
-            for representation, operator_spec in self._operator_specs(panel, proposal_frame)
+            for representation, operator_spec, diagnostic_spec in self._operator_specs(
+                panel, proposal_frame
+            )
         ]
         for representation, operator_spec, proposal_score in scored_operators:
             for template in self.model_templates:
@@ -214,14 +267,22 @@ class CompositionalExpertGenerator:
                     continue
                 action_id = f"discovered-{representation}-{signature[:10]}"
                 model_family = str(template.get("model_family", "unspecified"))
-                parents = tuple(
-                    sorted(
-                        action.action_id
-                        for action in base_actions
-                        if str(action.metadata.get("model_family", "unspecified"))
-                        == model_family
-                        or str(action.metadata.get("representation", "unspecified"))
-                        == representation
+                parents = (
+                    (self.residual_parent_action_id,)
+                    if self.residual_parent_action_id is not None
+                    else tuple(
+                        sorted(
+                            action.action_id
+                            for action in base_actions
+                            if str(
+                                action.metadata.get("model_family", "unspecified")
+                            )
+                            == model_family
+                            or str(
+                                action.metadata.get("representation", "unspecified")
+                            )
+                            == representation
+                        )
                     )
                 )
                 if not parents:
@@ -235,6 +296,7 @@ class CompositionalExpertGenerator:
                         "model_family": model_family,
                         "origin": "training_only_discovery",
                         "parent_action_ids": list(parents),
+                        "residual_parent_action_id": self.residual_parent_action_id,
                     },
                 )
                 proposals.append(
@@ -243,7 +305,9 @@ class CompositionalExpertGenerator:
                         proposal_score=proposal_score,
                         parent_action_ids=parents,
                         proposal_reason=(
-                            "proposal-window representation diagnostic"
+                            "proposal-window residual diagnostic"
+                            if self.ranking == "residual_diagnostic"
+                            else "proposal-window representation diagnostic"
                             if self.ranking == "diagnostic"
                             else "canonical finite grammar"
                         ),
@@ -467,6 +531,8 @@ class TrainingOnlyExpertDiscovery:
                     evidence[(context_id, incumbent.action_id)], dtype=float
                 )
                 size = min(candidate_values.size, incumbent_values.size)
+                if size == 0:
+                    continue
                 differences = candidate_values[:size] - incumbent_values[:size]
                 effect = float(differences.mean()) if size else 0.0
                 hypotheses.append(
@@ -525,6 +591,11 @@ class TrainingOnlyExpertDiscovery:
                     "supporting_contexts": [
                         hypothesis["context_id"] for hypothesis in supporting
                     ],
+                    "untested_contexts": sorted(
+                        set(contexts).difference(
+                            hypothesis["context_id"] for hypothesis in tests
+                        )
+                    ),
                     "tests": tests,
                 }
             )

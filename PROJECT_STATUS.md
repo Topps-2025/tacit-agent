@@ -104,3 +104,21 @@ than the synthetic allocation mechanism. Standalone transformed features are too
 weak a comparison object against full multi-feature incumbents. The next valid
 iteration is residual parent augmentation with incremental OOS tests. Size x
 Investment is now consumed and cannot be used to tune or revalidate that change.
+
+## Residual parent-augmentation iteration
+
+The next branch-construction design now preserves the complete parent feature
+representation, appends one typed atomic mutation, and ranks mutations using the
+parent model's proposal-window residuals. Later purged folds and BH-FDR still make
+the retention decision. Empty context hypotheses are excluded from the test
+family and recorded as untested rather than silently assigned a null result.
+
+In a five-seed mixed-signal synthetic benchmark, standalone mutations retain no
+experts and match the fixed parent at test RankIC 0.8079. Residual augmentations
+retain the intended interaction and periodic branches in every seed and reach
+0.9048, an improvement of 0.0969 under the same three-candidate budget and
+retention rule. Synthetic return ratios remain mechanism diagnostics only.
+
+This repairs the identified mechanism failure but does not reverse the frozen
+real-data result. The revised algorithm must be frozen and tested on a different
+untouched real family; Investment cannot be reused.
