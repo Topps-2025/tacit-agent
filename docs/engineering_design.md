@@ -15,9 +15,13 @@ JSON configuration
 Plugin loader ----------------------------+
        |                                  |
        v                                  v
-DataProvider -> TemporalSplitter -> Action catalog
+DataProvider -> TemporalSplitter -> Base action catalog
+                                      |
+                         training-only expert discovery
+                         proposal window -> purged OOS retention
                                       |
                                       v
+                         Expanded action catalog
                          FactorOperator + ModelAdapter
                                       |
                                       v
@@ -87,24 +91,31 @@ alpha, and information ratio.
 1. Load and hash the JSON configuration.
 2. Instantiate the data provider and temporal splitter through entry points.
 3. Validate point-in-time panel structure and split ordering.
-4. Instantiate every representation-model action from the shared catalog.
-5. Purge forward labels that are not observable at each fit boundary.
-6. Fit every action on training history and create purged validation reward streams.
-7. Refit action models on an expanding walk-forward schedule for test predictions.
-8. Give each policy the same validation feedback mode, context schedule, and budget.
-9. At each test date, request a context-specific action or sparse ensemble before
+4. Instantiate every representation-model action from the base catalog.
+5. Optionally construct typed expert candidates on an early proposal window.
+6. Evaluate candidates on later purged expanding folds, compare each candidate
+   with the strongest incumbent per context, control the family of tests with
+   BH-FDR, and add only retained experts to the executable action catalog.
+7. Purge forward labels that are not observable at each outer fit boundary.
+8. Fit every retained action on training history and create purged validation reward streams.
+9. Refit action models on an expanding walk-forward schedule for test predictions.
+10. Give each policy the same validation feedback mode, context schedule, and budget.
+11. At each test date, request a context-specific action or sparse ensemble before
    the date's target is revealed.
-10. Release the realized action-reward map only after the configured label delay;
+12. Release the realized action-reward map only after the configured label delay;
     in full-information mode, all replayable actions receive the same delayed map.
-11. Update the policy and continue prequentially without revising past decisions.
-12. Compute prediction and portfolio metrics under identical costs and execution.
-13. Extract evidence-backed candidate tacit rules and save graph provenance,
+13. Update the policy and continue prequentially without revising past decisions.
+14. Compute prediction and portfolio metrics under identical costs and execution.
+15. Extract evidence-backed candidate tacit rules and save graph provenance,
     pull counts, history hashes, per-run evidence, aggregates, and reports.
 
 ## Research graph
 
-The graph records contexts, actions, policies, evidence aggregates, outcomes,
-selected-under relations, and extracted tacit rules. Training-only cross-validated
+The graph records contexts, candidate experts, retained actions, policies,
+evidence aggregates, outcomes, selected-under relations, and extracted tacit
+rules. Candidate nodes retain their complete operator/model specifications,
+proposal parents, OOS context contrasts, adjusted p-values, and retention status.
+Training-only cross-validated
 action and group evidence is encoded as graph-aligned descriptors and used by the
 graph-tacit policies as a decaying prior. Graph JSON remains executable provenance
 rather than an unrestricted LLM memory store.
@@ -145,10 +156,14 @@ The following additions require a new plugin but no workflow changes:
 
 ## Current limitations
 
-The current action catalog remains deliberately small. Development results show
+The base action catalog remains deliberately small. The new discovery layer can
+compose identity, interaction, hinge, and periodic representations with configured
+model templates, but it does not yet mutate objectives, horizons, or execution
+rules and does not yet accept LLM-generated typed candidates. Development results show
 that graph priors and group transfer can improve over a strong online expert
 baseline, but the improvement does not survive the frozen size-momentum holdout.
 The system therefore does not establish live profitability, capacity,
 market-impact robustness, or cross-family tacit-rule transfer. The next bottleneck
-is domain-neutral expert construction and retention under multiple-testing
-control, not further selector tuning on the existing datasets.
+is demonstrating that graph/tacit-guided construction beats flat structured
+search under matched proposal and compute budgets, followed by a frozen real-data
+holdout, not further selector tuning on the existing datasets.

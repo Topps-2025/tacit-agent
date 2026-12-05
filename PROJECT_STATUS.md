@@ -14,6 +14,9 @@ Tacit-Agent is at the executable prototype and failure-analysis stage. The repos
 - a leakage-controlled French 25 benchmark with delayed online feedback;
 - a discounted contextual Hedge baseline and graph-tacit adaptive Hedge candidate;
 - reproducible parameter-sweep, reachability, robustness, and independent-holdout scripts.
+- a training-only expert generator and retainer with proposal/validation separation,
+  purged expanding folds, paired block-bootstrap tests, and BH-FDR control;
+- graph provenance for proposed, rejected, capacity-rejected, and retained experts.
 
 ## Claims that are not yet supported
 
@@ -69,9 +72,17 @@ therefore does not generalize under the current action catalog.
 
 ## Near-term milestone
 
-The next milestone is a domain-neutral expert-construction and retention layer.
-It must generate stronger factor representation, model, objective, and holding-
-period specialists using training data only; control the resulting multiple-
-testing burden; and freeze all choices before evaluation on a new untouched data
-family. Further tuning of the current selector on the existing three families is
-not valid evidence.
+The first domain-neutral expert-construction and retention slice is now
+implemented. In a five-seed synthetic benchmark, a fixed raw-linear catalog
+achieves mean test RankIC 0.313, while the training-only discovery catalog reaches
+0.807. Every seed independently retains the intended interaction and periodic
+experts. The learned contextual UCB policy matches the validation-reference
+selection in this controlled setting. The very large synthetic return and Sharpe
+differences are mechanism diagnostics produced by deliberately strong simulated
+signals and are not financial performance claims.
+
+The next milestone is to broaden the grammar beyond representation operators to
+model, objective, and holding-period mutations; compare graph/tacit-guided
+proposal ordering against flat search under the same proposal and fit budgets;
+and freeze the design before evaluation on a new untouched real-data family.
+Further tuning on the three previously used French families is not valid evidence.

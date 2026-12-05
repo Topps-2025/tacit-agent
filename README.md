@@ -22,7 +22,10 @@ The claim is deliberately comparative: the project aims for **better measurable 
 ## Repository status
 
 The repository now contains an executable plugin-driven prototype, deterministic
-unit tests, a synthetic mechanism experiment, and a real-data French 25 benchmark.
+unit tests, synthetic mechanism experiments, and a real-data French 25 benchmark.
+It also includes a leakage-safe expert-discovery layer that composes typed factor
+operators and model templates, then retains candidates using later purged OOS
+folds, paired block-bootstrap tests, and Benjamini-Hochberg FDR control.
 The real-data evidence is mixed: the graph candidate improves over a strong online
 expert baseline on the development family, but the advantage does not survive the
 frozen size-momentum holdout and neither method robustly beats market beta across
@@ -67,6 +70,12 @@ Run the reproducible pre-experiment:
 tacit-agent preexperiment --config configs/preexperiment.json
 ```
 
+Run the fixed-catalog versus training-only expert-discovery benchmark:
+
+```bash
+python scripts/evaluate_expert_discovery.py
+```
+
 Run the real-data development benchmark:
 
 ```bash
@@ -85,8 +94,9 @@ The local `.env` file is ignored by Git. Only `.env.example` is intended for ver
 
 The workflow supports temporal label purging, walk-forward model refitting,
 delayed online feedback, sparse model ensembles, training-only cross-validated
-graph priors, transaction costs, configurable execution frequency, provenance
-graphs, and external holdout scripts. The implemented workflow and current
+graph priors, typed expert construction, multiple-testing-controlled retention,
+transaction costs, configurable execution frequency, provenance graphs, and
+external holdout scripts. The implemented workflow and current
 evidence are described in [docs/engineering_design.md](docs/engineering_design.md),
 [docs/fair_evaluation_protocol.md](docs/fair_evaluation_protocol.md),
 [experiments/preexperiment/report.md](experiments/preexperiment/report.md), and

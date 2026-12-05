@@ -1,0 +1,170 @@
+{
+  "project": "tacit-agent-training-only-expert-discovery",
+  "output_dir": "experiments/expert-discovery",
+  "seeds": [7, 17, 29, 43, 59],
+  "analysis": {
+    "candidate": "contextual_ucb",
+    "baseline": "random",
+    "reference_contextual": "full_validation_contextual",
+    "reference_global": "full_validation_global",
+    "report_metrics": [
+      {"key": "rank_ic_mean", "label": "Test RankIC"},
+      {"key": "sharpe", "label": "Test Sharpe"},
+      {"key": "cumulative_return", "label": "Long-short cumulative"}
+    ]
+  },
+  "common": {
+    "data_provider": {
+      "entrypoint": "tacit_agent.data:SyntheticPanelProvider",
+      "params": {
+        "seed": "${seed}",
+        "periods": 210,
+        "assets": 40,
+        "feature_names": ["x0", "x1", "x2"],
+        "noise_std": 0.03,
+        "context_schedule": "balanced_blocks",
+        "contexts": [
+          {
+            "name": "linear",
+            "signal_terms": [
+              {"type": "linear", "feature": "x0", "coefficient": 0.06}
+            ]
+          },
+          {
+            "name": "interaction",
+            "signal_terms": [
+              {
+                "type": "product",
+                "features": ["x0", "x1"],
+                "coefficient": 0.06
+              }
+            ]
+          },
+          {
+            "name": "periodic",
+            "signal_terms": [
+              {
+                "type": "sine",
+                "feature": "x2",
+                "frequency": 2.0,
+                "coefficient": 0.06
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "splitter": {
+      "entrypoint": "tacit_agent.data:RatioTemporalSplitter",
+      "params": {"train_fraction": 0.6, "validation_fraction": 0.2}
+    },
+    "actions": [
+      {
+        "id": "raw-ridge",
+        "operator": {
+          "entrypoint": "tacit_agent.factors:IdentityOperator",
+          "params": {"columns": ["x0", "x1", "x2"]}
+        },
+        "model": {
+          "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+          "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 1.0},
+            "standardize": true
+          }
+        },
+        "metadata": {"representation": "identity", "model_family": "linear"}
+      }
+    ],
+    "policies": [
+      {
+        "id": "random",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:RandomPolicy",
+          "params": {"seed": "${seed}"}
+        }
+      },
+      {
+        "id": "contextual_ucb",
+        "plugin": {
+          "entrypoint": "tacit_agent.policies:ContextualUCBPolicy",
+          "params": {"exploration": 0.05, "seed": "${seed}"}
+        }
+      }
+    ],
+    "research_budget": 30,
+    "fit_scope": "global",
+    "label_delay_periods": 1,
+    "refit_on_validation": true,
+    "test_refit_frequency": 0,
+    "selection_reward": {"metric": "rank_ic"},
+    "reward_sampler": {
+      "entrypoint": "tacit_agent.feedback:BootstrapMeanSampler",
+      "params": {"sample_size": 5, "seed": "${seed}"}
+    },
+    "backtester": {
+      "entrypoint": "tacit_agent.evaluation:QuantileLongShortBacktester",
+      "params": {
+        "quantile": 0.2,
+        "transaction_cost_bps": 5.0,
+        "annualization": 252
+      }
+    },
+    "rule_extractor": {
+      "entrypoint": "tacit_agent.rules:ContrastRuleExtractor",
+      "params": {"minimum_support": 3, "minimum_advantage": 0.02}
+    }
+  },
+  "scenarios": [
+    {
+      "id": "fixed-catalog",
+      "description": "A fixed raw-linear expert catalog cannot express all contexts."
+    },
+    {
+      "id": "training-only-discovery",
+      "description": "The catalog is expanded using proposal-only diagnostics and later purged OOS retention.",
+      "override": {
+        "expert_discovery": {
+          "entrypoint": "tacit_agent.discovery:TrainingOnlyExpertDiscovery",
+          "params": {
+            "generator": {
+              "entrypoint": "tacit_agent.discovery:CompositionalExpertGenerator",
+              "params": {
+                "model_templates": [
+                  {
+                    "model_family": "linear",
+                    "model": {
+                      "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                      "params": {
+                        "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                        "estimator_params": {"alpha": 1.0},
+                        "standardize": true
+                      }
+                    }
+                  }
+                ],
+                "operator_families": ["identity", "interaction", "sine"],
+                "sine_frequencies": [1.0, 2.0, 3.0],
+                "include_original": false,
+                "maximum_interactions": 3,
+                "max_candidates": 6,
+                "ranking": "diagnostic"
+              }
+            },
+            "n_splits": 3,
+            "validation_periods": 16,
+            "minimum_train_periods": 60,
+            "label_delay_periods": 1,
+            "reward_metric": "rank_ic",
+            "minimum_effect": 0.1,
+            "fdr_level": 0.1,
+            "bootstrap_samples": 399,
+            "bootstrap_block_length": 3,
+            "max_retained": 3,
+            "seed": "${seed}"
+          }
+        }
+      }
+    }
+  ]
+}

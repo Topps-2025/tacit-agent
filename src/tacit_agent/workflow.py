@@ -676,10 +676,10 @@ def _run_seed(
         current_data_spec = _replace_seed(merged["data_provider"], seed)
         if cached_data_spec != current_data_spec:
             raise ValueError("prepared evaluations do not match the current data provider")
-        if state["action_ids"] != tuple(
+        if state["base_action_ids"] != tuple(
             action.action_id for action in _build_actions(merged["actions"])
         ):
-            raise ValueError("prepared evaluations do not match the current action catalog")
+            raise ValueError("prepared evaluations do not match the base action catalog")
     panel = state["panel"]
     split = state["split"]
     actions = state["actions"]
@@ -720,8 +720,35 @@ def _run_seed(
             f"action::{action.action_id}",
             "ResearchAction",
             action_id=action.action_id,
+            operator=action.operator,
+            model=action.model,
             metadata=action.metadata,
         )
+    discovery = state.get("expert_discovery")
+    if discovery is not None:
+        for record in discovery["records"]:
+            action_id = str(record["action_id"])
+            candidate_node = f"candidate::{action_id}"
+            graph.add_node(
+                candidate_node,
+                "CandidateExpert",
+                action_id=action_id,
+                operator=record["operator"],
+                model=record["model"],
+                metadata=record["metadata"],
+                status=record["status"],
+                proposal_score=record["proposal_score"],
+                proposal_reason=record["proposal_reason"],
+                supporting_contexts=record["supporting_contexts"],
+                tests=record["tests"],
+            )
+            for parent_action_id in record["parent_action_ids"]:
+                parent_node = f"action::{parent_action_id}"
+                if parent_node in graph.nodes:
+                    graph.add_edge(parent_node, candidate_node, "PROPOSED_MUTATION")
+            retained_node = f"action::{action_id}"
+            if retained_node in graph.nodes:
+                graph.add_edge(candidate_node, retained_node, "RETAINED_AS")
 
     all_runs = policy_runs + [
         PolicyRun(
@@ -861,6 +888,7 @@ def _run_seed(
             }
             for context_id in context_ids
         },
+        "expert_discovery": discovery,
         "policies": evaluated,
     }
 
@@ -875,7 +903,26 @@ def _prepare_scenario(
     panel = provider.load()
     splitter = instantiate(merged["splitter"])
     split = splitter.split(panel)
-    actions = _build_actions(merged["actions"])
+    base_actions = _build_actions(merged["actions"])
+    actions = base_actions
+    discovery_payload = None
+    if "expert_discovery" in merged:
+        discovery_train = _purge_unobservable_labels(
+            split.train,
+            panel.date_column,
+            int(merged.get("label_delay_periods", 0)),
+        )
+        discovery_engine = instantiate(
+            _replace_seed(merged["expert_discovery"], evaluation_seed)
+        )
+        discovery_result = discovery_engine.discover(
+            panel,
+            discovery_train,
+            base_actions,
+            fit_scope=str(merged.get("fit_scope", "per_context")),
+        )
+        actions = base_actions + discovery_result.retained_actions
+        discovery_payload = discovery_result.to_dict()
     evaluations = _evaluate_action_catalog(
         panel,
         split,
@@ -904,6 +951,7 @@ def _prepare_scenario(
         "merged": merged,
         "panel": panel,
         "split": split,
+        "base_action_ids": tuple(action.action_id for action in base_actions),
         "actions": actions,
         "evaluations": evaluations,
         "context_ids": context_ids,
@@ -911,6 +959,7 @@ def _prepare_scenario(
         "backtester": instantiate(merged["backtester"]),
         "budget": int(merged["research_budget"]),
         "descriptors": descriptors,
+        "expert_discovery": discovery_payload,
     }
 
 

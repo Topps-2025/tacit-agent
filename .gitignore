@@ -45,3 +45,6 @@ experiments/french25/*
 !experiments/french25/README.md
 experiments/preexperiment/graphs/
 experiments/llm-smoke.json
+!experiments/expert-discovery/
+experiments/expert-discovery/*
+!experiments/expert-discovery/README.md

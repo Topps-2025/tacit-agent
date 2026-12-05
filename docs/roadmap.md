@@ -14,6 +14,8 @@ Implement a small, fixed action space with several factor groups, representation
 
 **Exit criterion:** all policies run through the same harness under matched data, information, and budget, with reproducible artifacts.
 
+**Status:** implemented for the current synthetic and French 25 environments.
+
 ## Stage 2: Tacit-rule learning
 
 Add controlled pairwise contrasts, candidate-rule extraction, evidence-based confidence, scoped retrieval, and explicit invalidation. Compare structured rules with raw history and textual memory.
@@ -25,6 +27,11 @@ Add controlled pairwise contrasts, candidate-rule extraction, evidence-based con
 Allow the planner to propose new branches using a typed operator library. Introduce branch-value estimation and budget allocation across hypotheses.
 
 **Exit criterion:** graph expansion improves the discovery curve on held-out tasks and remains reproducible from logged operators and evidence.
+
+**Status:** first executable slice completed. A finite typed grammar proposes
+representation-model experts on a proposal window, and later purged OOS evidence
+with BH-FDR determines retention. The remaining comparison is graph/tacit-guided
+proposal allocation versus flat search under an identical proposal budget.
 
 ## Stage 4: Bounded harness evolution
 

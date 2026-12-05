@@ -167,3 +167,38 @@ def test_prepared_predictions_use_current_policy_configuration(tmp_path: Path) -
         for actions in run["policies"]["contextual_ucb"]["pull_counts"].values()
     )
     assert total_pulls == changed["research_budget"]
+
+
+def test_expert_discovery_expands_catalog_and_is_recorded_in_graph(
+    tmp_path: Path,
+) -> None:
+    config = load_json("configs/expert_discovery_preexperiment.json")
+    common = config["common"]
+    scenario = config["scenarios"][1]
+    common["data_provider"]["params"]["periods"] = 120
+    common["data_provider"]["params"]["assets"] = 20
+    common["research_budget"] = 12
+    discovery_params = scenario["override"]["expert_discovery"]["params"]
+    discovery_params["n_splits"] = 2
+    discovery_params["validation_periods"] = 10
+    discovery_params["minimum_train_periods"] = 40
+    discovery_params["bootstrap_samples"] = 49
+    discovery_params["fdr_level"] = 1.0
+
+    prepared = _prepare_scenario(scenario, common, 7)
+    graph_path = tmp_path / "discovery-graph.json"
+    run = _run_seed(
+        scenario,
+        common,
+        config["analysis"],
+        7,
+        graph_path,
+        prepared=prepared,
+    )
+
+    assert len(prepared["actions"]) > len(prepared["base_action_ids"])
+    assert prepared["expert_discovery"]["retained_action_ids"]
+    assert run["expert_discovery"]["records"]
+    graph = json.loads(graph_path.read_text(encoding="utf-8"))
+    assert any(node["type"] == "CandidateExpert" for node in graph["nodes"])
+    assert any(edge["relation"] == "RETAINED_AS" for edge in graph["edges"])
