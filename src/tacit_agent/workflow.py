@@ -320,6 +320,9 @@ def _fit_policy(
                 "reward": reward,
             }
         )
+    freeze_research_state = getattr(policy, "freeze_research_state", None)
+    if freeze_research_state is not None:
+        freeze_research_state()
     selections = policy.recommend(context_ids)
     if set(selections) != set(context_ids):
         raise ValueError("policy recommendations do not cover every context")
@@ -541,6 +544,7 @@ def _evaluate_online_policy(
     label_delay_periods: int,
     feedback_mode: str = "selected",
     realized_rewards: dict[tuple[object, str, str], float] | None = None,
+    record_return_series: bool = False,
 ) -> tuple[dict[str, float], dict[str, Any]]:
     """Evaluate a fitted policy with leakage-safe prequential deployment.
 
@@ -635,6 +639,14 @@ def _evaluate_online_policy(
     if predictions.isna().any():
         raise ValueError("online policy did not produce predictions for all test rows")
     ordered = predictions.loc[test.index].to_numpy()
+    backtest_metrics, backtest_trace = backtester.evaluate_with_trace(
+        test,
+        ordered,
+        panel.date_column,
+        panel.asset_column,
+        panel.target_column,
+        panel.benchmark_column,
+    )
     metrics = {
         **prediction_metrics(
             test,
@@ -643,22 +655,21 @@ def _evaluate_online_policy(
             panel.target_column,
             backtester.annualization,
         ),
-        **backtester.evaluate(
-            test,
-            ordered,
-            panel.date_column,
-            panel.asset_column,
-            panel.target_column,
-            panel.benchmark_column,
-        ),
+        **backtest_metrics,
     }
-    return metrics, {
+    deployment = {
         "deployment_mode": "online",
         "label_delay_periods": label_delay_periods,
         "feedback_mode": feedback_mode,
         "decision_count": len(deployment_records),
         "decisions": deployment_records,
     }
+    audit_state = getattr(policy, "audit_state", None)
+    if audit_state is not None:
+        deployment["policy_audit"] = audit_state()
+    if record_return_series:
+        deployment["backtest_trace"] = backtest_trace
+    return metrics, deployment
 
 
 def _run_seed(
@@ -799,6 +810,7 @@ def _run_seed(
                 label_delay_periods,
                 str(merged.get("online_feedback_mode", "selected")),
                 online_rewards,
+                bool(merged.get("record_return_series", False)),
             )
         elif deployment_mode not in {"static", "online"}:
             raise ValueError("deployment_mode must be 'static' or 'online'")

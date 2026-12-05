@@ -1,6 +1,6 @@
 {
   "project": "tacit-agent-contextual-selection-preexperiment",
-  "output_dir": "experiments/preexperiment",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/preexperiment",
   "seeds": [7, 17, 29, 43, 59, 71, 83, 97, 109, 127],
   "analysis": {
     "candidate": "graph_tacit_prior_ucb",

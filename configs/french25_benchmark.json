@@ -1,6 +1,6 @@
 {
   "project": "tacit-agent-french25-real-market-benchmark",
-  "output_dir": "experiments/french25",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french25-development",
   "seeds": [7, 17, 29, 43, 59, 71, 83, 97, 109, 127, 139, 151, 163, 179, 191, 211, 227, 239, 251, 269],
   "analysis": {
     "candidate": "graph_tacit_adaptive_hedge",
@@ -23,7 +23,7 @@
       "params": {
         "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_5x5_CSV.zip",
         "factors_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip",
-        "cache_dir": "data/french-library",
+        "cache_dir": "${env:TACIT_AGENT_DATA_ROOT}/cache/french-library",
         "start_date": "1970-01-01",
         "weighting": "value"
       }
@@ -225,6 +225,18 @@
       {
         "id": "graph_tacit_adaptive_hedge",
         "plugin": {"entrypoint": "tacit_agent.policies:GraphTacitAdaptiveHedgePolicy", "params": {"discount": 0.9, "prior_weight": 0.25, "transfer_weight": 0.25, "direct_weight": 1.0, "abstraction_weight": 1.0, "ensemble_size": 9, "ensemble_temperature": 0.005, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_residual_overlay_hedge",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphResidualOverlayHedgePolicy", "params": {"discount": 0.9, "prior_weight": 0.25, "overlay_cap": 0.5, "edge_temperature": 0.005, "ensemble_size": 9, "ensemble_temperature": 0.005, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_conservative_branch",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphConservativeBranchPolicy", "params": {"minimum_online_observations": 24, "confidence_z": 2.58, "switch_margin": 0.0, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_typed_policy_router",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphTypedPolicyRouter", "params": {"discount": 0.9, "ensemble_size": 9, "ensemble_temperature": 0.005, "global_routes": [{"model_family": "linear", "representation": "characteristics"}], "contextual_routes": [{"model_family": "rule"}], "seed": "${seed}"}}
       }
     ],
     "research_budget": 24,

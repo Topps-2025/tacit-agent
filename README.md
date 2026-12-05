@@ -28,10 +28,12 @@ operators and model templates, then retains candidates using later purged OOS
 folds, paired block-bootstrap tests, and Benjamini-Hochberg FDR control. The
 current branch-expansion design preserves a strong parent representation and
 ranks atomic augmentations against the parent's proposal-window residuals.
-The real-data evidence is mixed: the graph candidate improves over a strong online
-expert baseline on the development family, but the advantage does not survive the
-frozen size-momentum holdout and neither method robustly beats market beta across
-portfolio families. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and
+The real-data evidence now includes a positive four-family consumed-development
+result for a typed graph policy router. It exceeds both a strong online expert
+baseline and market beta in point performance, but it does not pass the
+predeclared dual Holm-corrected statistical gate and is not independent evidence.
+See [PROJECT_STATUS.md](PROJECT_STATUS.md),
+[experiments/fair-baselines/README.md](experiments/fair-baselines/README.md), and
 [experiments/french25/README.md](experiments/french25/README.md).
 
 ## Repository map
@@ -49,7 +51,7 @@ portfolio families. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and
 |   |-- evaluation_plan.md
 |   |-- related_work.md
 |   `-- roadmap.md
-|-- experiments/             # Experiment records and generated artifacts
+|-- experiments/             # Versioned lightweight evidence only
 |-- references/              # Verified literature notes and bibliography inputs
 |-- src/tacit_agent/         # Typed core research objects
 |-- tests/                   # Unit tests
@@ -84,6 +86,20 @@ Run the standalone-mutation versus residual-parent-augmentation benchmark:
 python scripts/evaluate_residual_augmentation.py
 ```
 
+Run the predeclared strong-baseline, market-beta, and discovery comparison on the
+consumed real-data development family:
+
+```bash
+python scripts/evaluate_fair_baselines.py
+```
+
+Run the consumed-family typed-router development suite:
+
+```bash
+python scripts/evaluate_consumed_family_suite.py \
+  --config configs/french_typed_router_family_suite.json
+```
+
 Run the real-data development benchmark:
 
 ```bash
@@ -98,7 +114,11 @@ tacit-agent llm-smoke \
   --output experiments/llm-smoke.json
 ```
 
-The local `.env` file is ignored by Git. Only `.env.example` is intended for version control.
+The local `.env` and `.env.local` files are ignored by Git. Only `.env.example`
+is intended for version control. Set `TACIT_AGENT_DATA_ROOT` and
+`TACIT_AGENT_RUN_ROOT` there so downloaded datasets and regenerable runs remain
+outside the source checkout. Configuration files use explicit `${env:NAME}`
+markers and therefore do not hardcode a machine-specific drive.
 
 The workflow supports temporal label purging, walk-forward model refitting,
 delayed online feedback, sparse model ensembles, training-only cross-validated

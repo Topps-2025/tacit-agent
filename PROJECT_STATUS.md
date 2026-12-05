@@ -122,3 +122,28 @@ retention rule. Synthetic return ratios remain mechanism diagnostics only.
 This repairs the identified mechanism failure but does not reverse the frozen
 real-data result. The revised algorithm must be frozen and tested on a different
 untouched real family; Investment cannot be reused.
+
+## Typed policy-granularity routing milestone
+
+Subsequent consumed-development experiments showed that a single research-policy
+granularity is itself an invalid assumption. A frozen global parent performed
+best on Size x Book-to-Market, a static contextual branch was stronger on the
+momentum family, and adaptive contextual Hedge remained preferable when the
+validation champion was tree-based. `GraphTypedPolicyRouter` therefore routes a
+factor family to global, contextual-static, or adaptive learning from typed
+`representation` and `model_family` graph metadata, without branching on a
+dataset name.
+
+Across four consumed families and 306 aligned prequential months, the equal-weight
+typed-router strategy reaches 14.7608 cumulative return, versus 11.8062 for
+discounted contextual Hedge and 10.4356 for market beta. Annualized returns are
+12.6512%, 11.7238%, and 10.7773%, respectively. Candidate-minus-baseline is
++0.9274 percentage points per year with one-sided block-bootstrap p=0.0364, but
+Holm-adjusted p=0.0728 and a 95% interval that narrowly crosses zero. The market
+comparison also remains statistically unresolved (p=0.1315).
+
+This is a fair positive development result, not a confirmed generalization claim.
+The routing rule was extracted from the four consumed tasks. The next valid step
+is to freeze the implementation and evaluate it once on a new portfolio family.
+Complete generated traces remain under the configured external run root; the
+compact record is tracked in `experiments/fair-baselines/`.

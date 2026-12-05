@@ -117,11 +117,19 @@ class CompositionalExpertGenerator:
         score_target = frame[panel.target_column] if target is None else target
         for _, subset in frame.groupby(panel.context_column, sort=True):
             features = transformed.loc[subset.index]
-            correlations = features.corrwith(score_target.loc[subset.index]).replace(
-                [np.inf, -np.inf], np.nan
-            )
-            value = correlations.abs().max()
-            context_scores.append(0.0 if pd.isna(value) else float(value))
+            target_values = score_target.loc[subset.index].to_numpy(dtype=float)
+            if target_values.size < 2 or float(np.std(target_values)) <= 1e-12:
+                context_scores.append(0.0)
+                continue
+            correlations: list[float] = []
+            for column in features.columns:
+                feature_values = features[column].to_numpy(dtype=float)
+                if float(np.std(feature_values)) <= 1e-12:
+                    continue
+                correlation = float(np.corrcoef(feature_values, target_values)[0, 1])
+                if np.isfinite(correlation):
+                    correlations.append(abs(correlation))
+            context_scores.append(max(correlations, default=0.0))
         return float(np.mean(context_scores)) if context_scores else 0.0
 
     def _operator_specs(
@@ -337,6 +345,7 @@ class TrainingOnlyExpertDiscovery:
     bootstrap_block_length: int = 3
     max_retained: int = 6
     seed: int = 0
+    comparison_mode: str = "best_base"
 
     def __post_init__(self) -> None:
         if self.n_splits <= 0 or self.validation_periods <= 0:
@@ -349,6 +358,10 @@ class TrainingOnlyExpertDiscovery:
             raise ValueError("bootstrap settings must be positive")
         if self.max_retained <= 0:
             raise ValueError("max_retained must be positive")
+        if self.comparison_mode not in {"best_base", "declared_parent"}:
+            raise ValueError(
+                "comparison_mode must be 'best_base' or 'declared_parent'"
+            )
 
     def _folds(
         self, dates: list[pd.Timestamp]
@@ -516,10 +529,22 @@ class TrainingOnlyExpertDiscovery:
         )
         contexts = sorted(train[panel.context_column].astype(str).unique())
         hypotheses: list[dict[str, Any]] = []
+        base_action_by_id = {action.action_id: action for action in base_actions}
         for proposal_index, proposal in enumerate(proposals):
             for context_index, context_id in enumerate(contexts):
+                comparator_actions = base_actions
+                if self.comparison_mode == "declared_parent":
+                    comparator_actions = tuple(
+                        base_action_by_id[parent_id]
+                        for parent_id in proposal.parent_action_ids
+                        if parent_id in base_action_by_id
+                    )
+                    if not comparator_actions:
+                        raise ValueError(
+                            "declared-parent comparison requires a valid base parent"
+                        )
                 incumbent = max(
-                    base_actions,
+                    comparator_actions,
                     key=lambda action: np.mean(
                         evidence[(context_id, action.action_id)] or [0.0]
                     ),
@@ -546,6 +571,7 @@ class TrainingOnlyExpertDiscovery:
                             proposal_index * max(1, len(contexts)) + context_index,
                         ),
                         "observations": int(size),
+                        "comparison_mode": self.comparison_mode,
                     }
                 )
         adjusted = self._bh_adjust(

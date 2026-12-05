@@ -1,0 +1,28 @@
+{
+  "project": "tacit-agent-french-residual-v2-probe",
+  "base_config": "french25_benchmark.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-residual-v2-probe",
+  "seeds": [7, 17, 29, 43, 59],
+  "policy_ids": [
+    "discounted_contextual_hedge",
+    "graph_tacit_adaptive_hedge"
+  ],
+  "variants": [
+    {
+      "id": "residual-augmentation-v2",
+      "description": "Parent-relative residual-additive expert discovery development probe.",
+      "overlay": "french_residual_expert_discovery.json"
+    }
+  ],
+  "primary_scenario": "residual-augmentation-v2",
+  "candidate": "graph_tacit_adaptive_hedge",
+  "baseline": "discounted_contextual_hedge",
+  "annualization": 12,
+  "bootstrap": {
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}

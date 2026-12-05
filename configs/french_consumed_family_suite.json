@@ -1,0 +1,36 @@
+{
+  "project": "tacit-agent-consumed-family-development-suite",
+  "base_manifest": "french_conservative_branch_probe.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-consumed-family-suite",
+  "seeds": [7],
+  "families": [
+    {
+      "id": "book-to-market",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_5x5_CSV.zip",
+      "secondary_rank_feature": "bm_rank"
+    },
+    {
+      "id": "operating-profitability",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_OP_5x5_CSV.zip",
+      "secondary_rank_feature": "profitability_rank"
+    },
+    {
+      "id": "prior-12-2-momentum",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_Prior_12_2_CSV.zip",
+      "secondary_rank_feature": "prior_momentum_rank"
+    },
+    {
+      "id": "investment",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/25_Portfolios_ME_INV_5x5_CSV.zip",
+      "secondary_rank_feature": "investment_rank"
+    }
+  ],
+  "bootstrap": {
+    "annualization": 12,
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}

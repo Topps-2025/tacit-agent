@@ -13,6 +13,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from tacit_agent.plugins import load_object
+from tacit_agent.plugins import instantiate
 
 
 @dataclass(slots=True)
@@ -68,6 +69,68 @@ class ConfiguredLinearScoreModel:
         for column, coefficient in self.coefficients.items():
             values += float(coefficient) * features[column].to_numpy(dtype=float)
         return values
+
+
+@dataclass(slots=True)
+class ResidualAdditiveRegressor:
+    """Preserve a parent predictor and learn a shrinkable residual branch."""
+
+    base_model: dict[str, Any]
+    residual_model: dict[str, Any]
+    base_prefix: str = "branch_0__"
+    residual_prefix: str = "branch_1__"
+    residual_weight: float = 1.0
+    _base: Any = field(default=None, init=False, repr=False)
+    _residual: Any = field(default=None, init=False, repr=False)
+    _base_columns: tuple[str, ...] = field(default=(), init=False, repr=False)
+    _residual_columns: tuple[str, ...] = field(default=(), init=False, repr=False)
+
+    def fit(
+        self, features: pd.DataFrame, target: pd.Series
+    ) -> "ResidualAdditiveRegressor":
+        if self.residual_weight < 0:
+            raise ValueError("residual_weight must be non-negative")
+        self._base_columns = tuple(
+            column for column in features.columns if column.startswith(self.base_prefix)
+        )
+        self._residual_columns = tuple(
+            column
+            for column in features.columns
+            if column.startswith(self.residual_prefix)
+        )
+        if not self._base_columns or not self._residual_columns:
+            raise ValueError(
+                "residual additive model requires non-empty base and residual branches"
+            )
+        self._base = instantiate(self.base_model)
+        self._residual = instantiate(self.residual_model)
+        base_features = features.loc[:, self._base_columns]
+        residual_features = features.loc[:, self._residual_columns]
+        self._base.fit(base_features, target)
+        base_predictions = self._base.predict(base_features)
+        residual_target = pd.Series(
+            target.to_numpy(dtype=float) - base_predictions,
+            index=target.index,
+        )
+        self._residual.fit(residual_features, residual_target)
+        return self
+
+    def predict(self, features: pd.DataFrame) -> np.ndarray:
+        if self._base is None or self._residual is None:
+            raise RuntimeError("model has not been fitted")
+        missing = sorted(
+            set(self._base_columns + self._residual_columns).difference(features.columns)
+        )
+        if missing:
+            raise ValueError(f"residual additive model is missing columns: {missing}")
+        base_predictions = self._base.predict(features.loc[:, self._base_columns])
+        residual_predictions = self._residual.predict(
+            features.loc[:, self._residual_columns]
+        )
+        return np.asarray(
+            base_predictions + self.residual_weight * residual_predictions,
+            dtype=float,
+        )
 
 
 @dataclass(slots=True)

@@ -171,6 +171,7 @@ def test_residual_augmentation_preserves_parent_features_and_is_retained() -> No
         bootstrap_samples=199,
         max_retained=1,
         seed=23,
+        comparison_mode="declared_parent",
     )
 
     result = discovery.discover(panel, panel.frame, (base,), fit_scope="global")
@@ -183,6 +184,8 @@ def test_residual_augmentation_preserves_parent_features_and_is_retained() -> No
         "proposal-window residual diagnostic"
     )
     assert result.records[0]["tests"][0]["effect"] > 0.1
+    assert result.records[0]["tests"][0]["incumbent_action_id"] == "full-ridge"
+    assert result.records[0]["tests"][0]["comparison_mode"] == "declared_parent"
 
 
 def test_bh_adjustment_is_monotone_in_sorted_p_values() -> None:

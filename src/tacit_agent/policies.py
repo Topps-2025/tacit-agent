@@ -709,3 +709,415 @@ class GraphTacitAdaptiveHedgePolicy(DiscountedContextualHedgePolicy):
             )
             for context_id in context_ids
         }
+
+
+@dataclass(slots=True)
+class GraphResidualOverlayHedgePolicy(DiscountedContextualHedgePolicy):
+    """Learn child-minus-parent edges and overlay residual experts conservatively."""
+
+    prior_weight: float = 0.25
+    overlay_cap: float = 0.5
+    edge_temperature: float = 0.005
+    _context_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _action_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _parents: dict[str, str] = field(default_factory=dict, init=False)
+    _edge_scores: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _edge_observations: dict[str, dict[str, int]] = field(
+        default_factory=dict, init=False
+    )
+
+    def configure(
+        self,
+        context_features: dict[str, dict[str, float]],
+        action_features: dict[str, dict[str, float]],
+    ) -> None:
+        self._context_features = context_features
+        self._action_features = action_features
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if not self._context_features or not self._action_features:
+            raise RuntimeError("graph residual policy requires configured descriptors")
+        if not 0 <= self.overlay_cap <= 1:
+            raise ValueError("overlay_cap must be in [0, 1]")
+        if self.edge_temperature <= 0 or self.prior_weight < 0:
+            raise ValueError("edge temperature must be positive and prior non-negative")
+        DiscountedContextualHedgePolicy.reset(self, context_ids, action_ids)
+        action_set = set(action_ids)
+        parents: dict[str, str] = {}
+        for action_id in action_ids:
+            parent_keys = sorted(
+                key.removeprefix("parent_action::")
+                for key, value in self._action_features[action_id].items()
+                if value > 0 and key.startswith("parent_action::")
+            )
+            if len(parent_keys) > 1:
+                raise ValueError("residual overlay currently requires one parent per child")
+            if parent_keys:
+                parent = parent_keys[0]
+                if parent not in action_set or parent == action_id:
+                    raise ValueError("residual child references an invalid parent")
+                parents[action_id] = parent
+        self._parents = parents
+        self._edge_scores = {
+            context_id: {child: 0.0 for child in parents}
+            for context_id in context_ids
+        }
+        self._edge_observations = {
+            context_id: {child: 0 for child in parents}
+            for context_id in context_ids
+        }
+
+    def _edge_prior(self, context_id: str, child: str) -> float:
+        parent = self._parents[child]
+        context = self._context_features[context_id]
+        return float(
+            context.get(f"action_prior::{child}", 0.0)
+            - context.get(f"action_prior::{parent}", 0.0)
+        )
+
+    def _edge_value(self, context_id: str, child: str) -> float:
+        observations = self._edge_observations[context_id][child]
+        prior_scale = self.prior_weight / math.sqrt(observations + 1.0)
+        return float(
+            self._edge_scores[context_id][child]
+            + prior_scale * self._edge_prior(context_id, child)
+        )
+
+    def select(self, context_id: str) -> str:
+        scores = dict(self._scores[context_id])
+        for child, parent in self._parents.items():
+            scores[child] = scores[parent] + self._edge_value(context_id, child)
+        return _argmax_with_random_tie(scores, self._rng)
+
+    def observe_full_information(
+        self, context_id: str, rewards: dict[str, float]
+    ) -> None:
+        DiscountedContextualHedgePolicy.observe_full_information(
+            self, context_id, rewards
+        )
+        for child, parent in self._parents.items():
+            difference = float(rewards[child] - rewards[parent])
+            count = self._edge_observations[context_id][child]
+            if count == 0:
+                self._edge_scores[context_id][child] = difference
+            else:
+                self._edge_scores[context_id][child] = float(
+                    self.discount * self._edge_scores[context_id][child]
+                    + (1.0 - self.discount) * difference
+                )
+            self._edge_observations[context_id][child] = count + 1
+
+    def recommend(
+        self, context_ids: tuple[str, ...]
+    ) -> dict[str, str | dict[str, float]]:
+        children_by_parent: dict[str, list[str]] = {}
+        for child, parent in self._parents.items():
+            children_by_parent.setdefault(parent, []).append(child)
+        recommendations: dict[str, str | dict[str, float]] = {}
+        for context_id in context_ids:
+            catalog_recommendation = _recommendation_from_scores(
+                self._scores[context_id],
+                self._rng,
+                self.ensemble_size,
+                self.ensemble_temperature,
+            )
+            weights = (
+                {catalog_recommendation: 1.0}
+                if isinstance(catalog_recommendation, str)
+                else dict(catalog_recommendation)
+            )
+            for parent, children in children_by_parent.items():
+                family = [parent, *children]
+                family_weight = sum(weights.get(action_id, 0.0) for action_id in family)
+                if family_weight <= 0:
+                    continue
+                child = max(
+                    children,
+                    key=lambda action_id: self._edge_value(context_id, action_id),
+                )
+                edge = self._edge_value(context_id, child)
+                logistic = 1.0 / (1.0 + math.exp(-edge / self.edge_temperature))
+                child_share = 0.5 + self.overlay_cap * (2.0 * logistic - 1.0)
+                for action_id in family:
+                    weights.pop(action_id, None)
+                weights[parent] = family_weight * (1.0 - child_share)
+                weights[child] = family_weight * child_share
+            recommendations[context_id] = weights
+        return recommendations
+
+
+@dataclass(slots=True)
+class GraphConservativeBranchPolicy:
+    """Activate contextual graph branches only after paired evidence clears a bound."""
+
+    minimum_online_observations: int = 24
+    confidence_z: float = 2.58
+    switch_margin: float = 0.0
+    seed: int = 0
+    _rng: np.random.Generator = field(init=False, repr=False)
+    _context_ids: tuple[str, ...] = field(default=(), init=False, repr=False)
+    _action_ids: tuple[str, ...] = field(default=(), init=False, repr=False)
+    _validation_sums: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _validation_counts: dict[str, dict[str, int]] = field(
+        default_factory=dict, init=False
+    )
+    _champion: str | None = field(default=None, init=False)
+    _online_values: dict[str, dict[str, list[float]]] = field(
+        default_factory=dict, init=False
+    )
+    _phase: str = field(default="validation", init=False)
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if self.minimum_online_observations <= 1:
+            raise ValueError("minimum_online_observations must exceed one")
+        if self.confidence_z < 0 or self.switch_margin < 0:
+            raise ValueError("confidence and margin parameters must be non-negative")
+        self._rng = np.random.default_rng(self.seed)
+        self._context_ids = context_ids
+        self._action_ids = action_ids
+        self._validation_sums = {
+            context_id: {action_id: 0.0 for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._validation_counts = {
+            context_id: {action_id: 0 for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._champion = None
+        self._online_values = {
+            context_id: {action_id: [] for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._phase = "validation"
+
+    def select(self, context_id: str) -> str:
+        if self._phase == "online":
+            return self._recommend_one(context_id)
+        unseen = [
+            action_id
+            for action_id, count in self._validation_counts[context_id].items()
+            if count == 0
+        ]
+        if unseen:
+            return str(self._rng.choice(sorted(unseen)))
+        means = {
+            action_id: self._validation_sums[context_id][action_id]
+            / self._validation_counts[context_id][action_id]
+            for action_id in self._action_ids
+        }
+        return _argmax_with_random_tie(means, self._rng)
+
+    def _record_validation(
+        self, context_id: str, action_id: str, reward: float
+    ) -> None:
+        self._validation_sums[context_id][action_id] += float(reward)
+        self._validation_counts[context_id][action_id] += 1
+
+    def update(self, context_id: str, action_id: str, reward: float) -> None:
+        if self._phase == "validation":
+            self._record_validation(context_id, action_id, reward)
+            return
+        if self._champion is None:
+            raise RuntimeError("conservative branch policy was not frozen")
+        if action_id == self._champion:
+            return
+        raise ValueError(
+            "selected-feedback deployment cannot estimate paired branch differences"
+        )
+
+    def observe_full_information(
+        self, context_id: str, rewards: dict[str, float]
+    ) -> None:
+        if set(rewards) != set(self._action_ids):
+            raise ValueError("full-information rewards must cover every action")
+        if self._phase == "validation":
+            for action_id, reward in rewards.items():
+                self._record_validation(context_id, action_id, reward)
+            return
+        if self._champion is None:
+            raise RuntimeError("conservative branch policy was not frozen")
+        champion_reward = float(rewards[self._champion])
+        for action_id, reward in rewards.items():
+            if action_id == self._champion:
+                continue
+            self._online_values[context_id][action_id].append(
+                float(reward) - champion_reward
+            )
+
+    def freeze_research_state(self) -> None:
+        """Freeze the global validation parent before prequential deployment."""
+
+        context_means: dict[str, dict[str, float]] = {}
+        for context_id in self._context_ids:
+            context_means[context_id] = {}
+            for action_id in self._action_ids:
+                count = self._validation_counts[context_id][action_id]
+                if count == 0:
+                    raise ValueError("cannot freeze an action without validation evidence")
+                context_means[context_id][action_id] = (
+                    self._validation_sums[context_id][action_id] / count
+                )
+        global_means = {
+            action_id: float(
+                np.mean(
+                    [context_means[context_id][action_id] for context_id in self._context_ids]
+                )
+            )
+            for action_id in self._action_ids
+        }
+        self._champion = _argmax_with_random_tie(global_means, self._rng)
+        self._phase = "online"
+
+    def _lower_bound(self, context_id: str, action_id: str) -> float:
+        values = np.asarray(self._online_values[context_id][action_id], dtype=float)
+        if values.size < self.minimum_online_observations:
+            return float("-inf")
+        standard_error = (
+            float(values.std(ddof=1) / math.sqrt(values.size))
+            if values.size > 1
+            else float("inf")
+        )
+        return float(values.mean() - self.confidence_z * standard_error)
+
+    def _recommend_one(self, context_id: str) -> str:
+        if self._champion is None:
+            raise RuntimeError("conservative branch policy was not frozen")
+        lower_bounds = {
+            action_id: self._lower_bound(context_id, action_id)
+            for action_id in self._action_ids
+            if action_id != self._champion
+        }
+        qualified = {
+            action_id: value
+            for action_id, value in lower_bounds.items()
+            if value > self.switch_margin
+        }
+        if not qualified:
+            return self._champion
+        return max(qualified, key=lambda action_id: (qualified[action_id], action_id))
+
+    def recommend(self, context_ids: tuple[str, ...]) -> dict[str, str]:
+        return {
+            context_id: self._recommend_one(context_id) for context_id in context_ids
+        }
+
+
+@dataclass(slots=True)
+class GraphTypedPolicyRouter(DiscountedContextualHedgePolicy):
+    """Route a factor family to global, contextual, or adaptive graph learning."""
+
+    global_routes: list[dict[str, str]] = field(default_factory=list)
+    contextual_routes: list[dict[str, str]] = field(default_factory=list)
+    _context_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _action_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _mode: str = field(default="validation", init=False)
+    _global_champion: str | None = field(default=None, init=False)
+    _context_champions: dict[str, str] = field(default_factory=dict, init=False)
+
+    def configure(
+        self,
+        context_features: dict[str, dict[str, float]],
+        action_features: dict[str, dict[str, float]],
+    ) -> None:
+        self._context_features = context_features
+        self._action_features = action_features
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if not self._action_features:
+            raise RuntimeError("typed policy router requires action descriptors")
+        DiscountedContextualHedgePolicy.reset(self, context_ids, action_ids)
+        self._mode = "validation"
+        self._global_champion = None
+        self._context_champions = {}
+
+    def _matches(self, action_id: str, route: dict[str, str]) -> bool:
+        features = self._action_features[action_id]
+        return all(
+            features.get(f"{field_name}::{category}", 0.0) > 0
+            for field_name, category in route.items()
+        )
+
+    def freeze_research_state(self) -> None:
+        context_ids = tuple(self._scores)
+        action_ids = tuple(next(iter(self._scores.values())))
+        global_scores = {
+            action_id: float(
+                np.mean([self._scores[context_id][action_id] for context_id in context_ids])
+            )
+            for action_id in action_ids
+        }
+        self._global_champion = _argmax_with_random_tie(global_scores, self._rng)
+        self._context_champions = {
+            context_id: _argmax_with_random_tie(self._scores[context_id], self._rng)
+            for context_id in context_ids
+        }
+        if any(
+            self._matches(self._global_champion, route)
+            for route in self.global_routes
+        ):
+            self._mode = "global"
+        elif any(
+            self._matches(self._global_champion, route)
+            for route in self.contextual_routes
+        ):
+            self._mode = "contextual"
+        else:
+            self._mode = "adaptive"
+
+    def select(self, context_id: str) -> str:
+        if self._mode == "global":
+            if self._global_champion is None:
+                raise RuntimeError("typed policy router was not frozen")
+            return self._global_champion
+        if self._mode == "contextual":
+            return self._context_champions[context_id]
+        return DiscountedContextualHedgePolicy.select(self, context_id)
+
+    def update(self, context_id: str, action_id: str, reward: float) -> None:
+        if self._mode in {"validation", "adaptive"}:
+            DiscountedContextualHedgePolicy.update(
+                self, context_id, action_id, reward
+            )
+
+    def observe_full_information(
+        self, context_id: str, rewards: dict[str, float]
+    ) -> None:
+        if self._mode in {"validation", "adaptive"}:
+            DiscountedContextualHedgePolicy.observe_full_information(
+                self, context_id, rewards
+            )
+
+    def recommend(
+        self, context_ids: tuple[str, ...]
+    ) -> dict[str, str | dict[str, float]]:
+        if self._mode == "global":
+            if self._global_champion is None:
+                raise RuntimeError("typed policy router was not frozen")
+            return {context_id: self._global_champion for context_id in context_ids}
+        if self._mode == "contextual":
+            return {
+                context_id: self._context_champions[context_id]
+                for context_id in context_ids
+            }
+        return DiscountedContextualHedgePolicy.recommend(self, context_ids)
+
+    def audit_state(self) -> dict[str, object]:
+        return {
+            "mode": self._mode,
+            "global_champion": self._global_champion,
+            "context_champions": dict(self._context_champions),
+            "global_routes": [dict(route) for route in self.global_routes],
+            "contextual_routes": [dict(route) for route in self.contextual_routes],
+        }

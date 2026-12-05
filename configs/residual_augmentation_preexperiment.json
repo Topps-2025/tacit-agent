@@ -1,6 +1,6 @@
 {
   "project": "tacit-agent-residual-parent-augmentation",
-  "output_dir": "experiments/residual-augmentation",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/residual-augmentation",
   "seeds": [7, 17, 29, 43, 59],
   "analysis": {
     "candidate": "contextual_ucb",

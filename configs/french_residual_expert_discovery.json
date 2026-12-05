@@ -7,13 +7,77 @@
         "params": {
           "model_templates": [
             {
-              "model_family": "linear",
+              "model_family": "residual_linear",
               "model": {
-                "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                "entrypoint": "tacit_agent.models:ResidualAdditiveRegressor",
                 "params": {
-                  "estimator_entrypoint": "sklearn.linear_model:Ridge",
-                  "estimator_params": {"alpha": 10.0},
-                  "standardize": true
+                  "base_model": {
+                    "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                    "params": {
+                      "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                      "estimator_params": {"alpha": 10.0},
+                      "standardize": true
+                    }
+                  },
+                  "residual_model": {
+                    "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                    "params": {
+                      "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                      "estimator_params": {"alpha": 10.0},
+                      "standardize": true
+                    }
+                  },
+                  "residual_weight": 0.25
+                }
+              }
+            },
+            {
+              "model_family": "residual_linear",
+              "model": {
+                "entrypoint": "tacit_agent.models:ResidualAdditiveRegressor",
+                "params": {
+                  "base_model": {
+                    "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                    "params": {
+                      "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                      "estimator_params": {"alpha": 10.0},
+                      "standardize": true
+                    }
+                  },
+                  "residual_model": {
+                    "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                    "params": {
+                      "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                      "estimator_params": {"alpha": 10.0},
+                      "standardize": true
+                    }
+                  },
+                  "residual_weight": 0.5
+                }
+              }
+            },
+            {
+              "model_family": "residual_linear",
+              "model": {
+                "entrypoint": "tacit_agent.models:ResidualAdditiveRegressor",
+                "params": {
+                  "base_model": {
+                    "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                    "params": {
+                      "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                      "estimator_params": {"alpha": 10.0},
+                      "standardize": true
+                    }
+                  },
+                  "residual_model": {
+                    "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                    "params": {
+                      "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                      "estimator_params": {"alpha": 10.0},
+                      "standardize": true
+                    }
+                  },
+                  "residual_weight": 1.0
                 }
               }
             }
@@ -43,7 +107,8 @@
       "bootstrap_samples": 499,
       "bootstrap_block_length": 6,
       "max_retained": 4,
-      "seed": 0
+      "seed": 0,
+      "comparison_mode": "declared_parent"
     }
   }
 }

@@ -1,0 +1,28 @@
+{
+  "project": "tacit-agent-french-residual-v3-probe",
+  "base_config": "french25_benchmark.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-residual-v3-probe",
+  "seeds": [7, 17, 29, 43, 59],
+  "policy_ids": [
+    "discounted_contextual_hedge",
+    "graph_residual_overlay_hedge"
+  ],
+  "variants": [
+    {
+      "id": "residual-overlay-v3",
+      "description": "Parent-relative residual discovery with edge-difference overlay learning.",
+      "overlay": "french_residual_expert_discovery.json"
+    }
+  ],
+  "primary_scenario": "residual-overlay-v3",
+  "candidate": "graph_residual_overlay_hedge",
+  "baseline": "discounted_contextual_hedge",
+  "annualization": 12,
+  "bootstrap": {
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}

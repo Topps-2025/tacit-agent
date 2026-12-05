@@ -77,6 +77,13 @@ map for all replayable actions. The current catalog includes random, UCB,
 Thompson, graph-shared LinUCB, discounted contextual Hedge, and graph-tacit
 adaptive Hedge policies.
 
+The policy layer now also supports graph-structured policy-granularity control.
+`GraphConservativeBranchPolicy` freezes a global validation parent and activates
+context branches only after paired online evidence clears a confidence bound.
+`GraphTypedPolicyRouter` uses typed action metadata to route an entire factor
+family to global, contextual-static, or adaptive learning. Route definitions are
+configuration data; no dataset names appear in policy code.
+
 ### Backtester
 
 The backtester receives a prequential sequence of predictions. It constructs both
@@ -140,6 +147,11 @@ The local DeepSeek smoke test returned a valid schema-constrained ranking and is
 - Duplicate action IDs and unknown policy actions are rejected.
 - Missing predictions, missing contexts, temporal overlap, and invalid graph edges fail loudly.
 - Large or private datasets remain outside Git; lightweight manifests and results remain tracked.
+- Dataset caches and regenerable runs are resolved through explicit
+  `${env:TACIT_AGENT_DATA_ROOT}` and `${env:TACIT_AGENT_RUN_ROOT}` markers. Local
+  `.env` and `.env.local` files are ignored by Git.
+- Optional per-period backtest traces support dependence-aware block-bootstrap
+  comparisons without treating repeated policy seeds as independent markets.
 
 ## Extension points
 

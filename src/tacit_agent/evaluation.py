@@ -78,6 +78,27 @@ class QuantileLongShortBacktester:
         target_column: str = "target",
         benchmark_column: str | None = None,
     ) -> dict[str, float]:
+        metrics, _ = self.evaluate_with_trace(
+            frame,
+            predictions,
+            date_column,
+            asset_column,
+            target_column,
+            benchmark_column,
+        )
+        return metrics
+
+    def evaluate_with_trace(
+        self,
+        frame: pd.DataFrame,
+        predictions: np.ndarray,
+        date_column: str = "date",
+        asset_column: str = "asset",
+        target_column: str = "target",
+        benchmark_column: str | None = None,
+    ) -> tuple[dict[str, float], dict[str, list[float] | list[str]]]:
+        """Evaluate a portfolio and retain a serializable per-period audit trace."""
+
         if len(frame) != len(predictions):
             raise ValueError("prediction length does not match backtest frame")
         columns = [date_column, asset_column, target_column]
@@ -94,10 +115,12 @@ class QuantileLongShortBacktester:
         long_only_turnovers: list[float] = []
         benchmark_returns: list[float] = []
         benchmark_turnovers: list[float] = []
+        dates: list[str] = []
 
-        for period_index, (_, group) in enumerate(
+        for period_index, (date, group) in enumerate(
             scored.groupby(date_column, sort=True)
         ):
+            dates.append(str(date))
             group = group.sort_values("prediction")
             count = max(1, int(len(group) * self.quantile))
             asset_index = group[asset_column].astype(str)
@@ -251,7 +274,7 @@ class QuantileLongShortBacktester:
             else 0.0
         )
         daily_alpha = float(long_only.mean() - market_beta * benchmark.mean())
-        return {
+        result = {
             "cumulative_return": long_short_metrics["cumulative"],
             "annualized_return": long_short_metrics["annualized_return"],
             "annualized_volatility": long_short_metrics["annualized_volatility"],
@@ -277,6 +300,17 @@ class QuantileLongShortBacktester:
             "annualized_alpha": daily_alpha * self.annualization,
             "observations": float(returns.size),
         }
+        trace: dict[str, list[float] | list[str]] = {
+            "dates": dates,
+            "long_short_returns": returns.tolist(),
+            "long_only_returns": long_only.tolist(),
+            "benchmark_returns": benchmark.tolist(),
+            "active_returns": active.tolist(),
+            "long_short_turnover": turnovers,
+            "long_only_turnover": long_only_turnovers,
+            "benchmark_turnover": benchmark_turnovers,
+        }
+        return result, trace
 
 
 def prediction_metrics(

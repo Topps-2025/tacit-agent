@@ -1,6 +1,9 @@
 # Experiments
 
-This directory stores versioned experiment manifests and lightweight summaries. Large outputs should remain outside Git and be referenced through stable artifact identifiers.
+This directory stores versioned experiment manifests and lightweight summaries.
+Downloaded data and regenerable outputs are routed through
+`TACIT_AGENT_DATA_ROOT` and `TACIT_AGENT_RUN_ROOT`; large outputs remain outside
+Git and should be referenced through stable artifact identifiers.
 
 Each completed experiment should record:
 

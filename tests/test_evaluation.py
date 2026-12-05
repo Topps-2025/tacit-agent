@@ -24,6 +24,34 @@ def test_backtester_reports_long_only_and_beta_metrics() -> None:
     assert "market_beta" in metrics
 
 
+def test_backtester_trace_matches_reported_cumulative_returns() -> None:
+    frame = pd.DataFrame(
+        {
+            "date": ["2025-01-01"] * 4 + ["2025-02-01"] * 4,
+            "asset": ["A", "B", "C", "D"] * 2,
+            "target": [0.04, 0.02, -0.01, -0.02, 0.03, 0.01, -0.01, -0.03],
+            "market": [0.01] * 4 + [0.02] * 4,
+        }
+    )
+    predictions = np.asarray([4, 3, 2, 1, 4, 3, 2, 1], dtype=float)
+    backtester = QuantileLongShortBacktester(
+        quantile=0.25, transaction_cost_bps=0.0, annualization=12
+    )
+
+    metrics, trace = backtester.evaluate_with_trace(
+        frame, predictions, benchmark_column="market"
+    )
+
+    long_only = np.asarray(trace["long_only_returns"], dtype=float)
+    benchmark = np.asarray(trace["benchmark_returns"], dtype=float)
+    assert trace["dates"] == ["2025-01-01", "2025-02-01"]
+    assert np.prod(1.0 + long_only) - 1.0 == metrics["long_only_cumulative_return"]
+    assert np.prod(1.0 + benchmark) - 1.0 == metrics["benchmark_cumulative_return"]
+    assert np.allclose(
+        np.asarray(trace["active_returns"], dtype=float), long_only - benchmark
+    )
+
+
 def test_top_quantile_reward_uses_only_current_date_cross_section() -> None:
     frame = pd.DataFrame(
         {

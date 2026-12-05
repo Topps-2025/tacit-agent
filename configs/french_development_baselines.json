@@ -1,0 +1,40 @@
+{
+  "project": "tacit-agent-french-development-baseline-suite",
+  "base_config": "french25_benchmark.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-development-baselines",
+  "policy_ids": [
+    "random",
+    "global_ucb",
+    "contextual_ucb",
+    "contextual_ucb_ensemble",
+    "discounted_contextual_hedge",
+    "graph_tacit_adaptive_hedge"
+  ],
+  "variants": [
+    {
+      "id": "fixed-catalog",
+      "description": "Fixed typed action catalog without expert discovery."
+    },
+    {
+      "id": "standalone-discovery",
+      "description": "Training-only standalone expert discovery under the same proposal and retention budgets as residual augmentation.",
+      "overlay": "french_expert_discovery.json"
+    },
+    {
+      "id": "residual-augmentation",
+      "description": "Training-only residual-guided augmentations that preserve the full-ridge parent representation.",
+      "overlay": "french_residual_expert_discovery.json"
+    }
+  ],
+  "primary_scenario": "residual-augmentation",
+  "candidate": "graph_tacit_adaptive_hedge",
+  "baseline": "discounted_contextual_hedge",
+  "annualization": 12,
+  "bootstrap": {
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}

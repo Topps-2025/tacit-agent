@@ -1,0 +1,49 @@
+{
+  "status": "positive_consumed_development_result_not_statistically_confirmed",
+  "scope": "four consumed French 25 factor families",
+  "test_months": 306,
+  "candidate": "graph_typed_policy_router",
+  "strong_baseline": "discounted_contextual_hedge",
+  "composite": {
+    "candidate": {
+      "cumulative_return": 14.760823508882982,
+      "annualized_return": 0.12651195307678748,
+      "annualized_volatility": 0.1884370375656409,
+      "sharpe": 0.671375196252052
+    },
+    "strong_baseline": {
+      "cumulative_return": 11.806229892364101,
+      "annualized_return": 0.11723803925929954,
+      "annualized_volatility": 0.1824958239038066,
+      "sharpe": 0.6424149153193534
+    },
+    "market_beta": {
+      "cumulative_return": 10.435566097004278,
+      "annualized_return": 0.10777254901960784,
+      "annualized_volatility": 0.15341421782898648,
+      "sharpe": 0.7024938792814089
+    }
+  },
+  "comparisons": {
+    "candidate_minus_strong_baseline": {
+      "annualized_mean_difference": 0.009273913817487902,
+      "annualized_mean_ci95": [-0.0007289781939206689, 0.019694471098253775],
+      "one_sided_p_value": 0.036396360363963605,
+      "holm_adjusted_p_value": 0.07279272072792721
+    },
+    "candidate_minus_market_beta": {
+      "annualized_mean_difference": 0.018739404057179592,
+      "annualized_mean_ci95": [-0.012817939373449525, 0.05293621603912014],
+      "one_sided_p_value": 0.1314868513148685,
+      "holm_adjusted_p_value": 0.1314868513148685
+    }
+  },
+  "bootstrap": {
+    "method": "paired circular block bootstrap",
+    "block_length_months": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "multiplicity": "Holm across two primary comparisons"
+  },
+  "strict_gate_passed": false
+}

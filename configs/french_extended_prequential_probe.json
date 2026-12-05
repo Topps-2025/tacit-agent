@@ -1,0 +1,48 @@
+{
+  "project": "tacit-agent-french-extended-prequential-probe",
+  "base_config": "french25_benchmark.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-extended-prequential-probe",
+  "seeds": [7, 17, 29, 43, 59],
+  "policy_ids": [
+    "discounted_contextual_hedge",
+    "graph_tacit_adaptive_hedge"
+  ],
+  "variants": [
+    {
+      "id": "extended-prequential-fixed-catalog",
+      "description": "A 42.5/12.5/45 initial-train, validation, and prequential-test split selected only to cover every context while maximizing honest online OOS history.",
+      "override": {
+        "splitter": {
+          "entrypoint": "tacit_agent.data:RatioTemporalSplitter",
+          "params": {"train_fraction": 0.425, "validation_fraction": 0.125}
+        },
+        "descriptor_encoder": {
+          "entrypoint": "tacit_agent.descriptors:CrossValidatedActionPriorEncoder",
+          "params": {
+            "n_splits": 4,
+            "validation_periods": 24,
+            "minimum_train_periods": 180,
+            "label_delay_periods": 1,
+            "shrinkage": 12.0,
+            "stability_penalty": 1.0,
+            "reward_metric": "top_quantile_long_only",
+            "reward_quantile": 0.1,
+            "metadata_fields": ["representation", "model_family"],
+            "seed": 0
+          }
+        }
+      }
+    }
+  ],
+  "primary_scenario": "extended-prequential-fixed-catalog",
+  "candidate": "graph_tacit_adaptive_hedge",
+  "baseline": "discounted_contextual_hedge",
+  "annualization": 12,
+  "bootstrap": {
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}

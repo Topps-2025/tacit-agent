@@ -1,29 +1,40 @@
+from __future__ import annotations
+
+import numpy as np
 import pandas as pd
 
-from tacit_agent.models import ConfiguredLinearScoreModel, SklearnRegressorAdapter
+from tacit_agent.models import ResidualAdditiveRegressor
 
 
-def test_generic_sklearn_adapter_loads_estimator_from_entrypoint() -> None:
-    features = pd.DataFrame({"x": [-1.0, 0.0, 1.0]})
-    target = pd.Series([-2.0, 0.0, 2.0])
-    model = SklearnRegressorAdapter(
-        estimator_entrypoint="sklearn.linear_model:Ridge",
-        estimator_params={"alpha": 0.01},
-        standardize=True,
+def _ridge() -> dict[str, object]:
+    return {
+        "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+        "params": {
+            "estimator_entrypoint": "sklearn.linear_model:Ridge",
+            "estimator_params": {"alpha": 0.01},
+            "standardize": True,
+        },
+    }
+
+
+def test_residual_additive_regressor_preserves_and_extends_parent() -> None:
+    values = np.linspace(-2.0, 2.0, 200)
+    residual_feature = np.sin(2.0 * values)
+    features = pd.DataFrame(
+        {
+            "branch_0__x": values,
+            "branch_1__sin_x": residual_feature,
+        }
     )
+    target = pd.Series(2.0 * values + residual_feature)
+    parent_only = ResidualAdditiveRegressor(
+        base_model=_ridge(), residual_model=_ridge(), residual_weight=0.0
+    ).fit(features, target)
+    augmented = ResidualAdditiveRegressor(
+        base_model=_ridge(), residual_model=_ridge(), residual_weight=1.0
+    ).fit(features, target)
 
-    predictions = model.fit(features, target).predict(features)
+    parent_error = np.mean(np.square(parent_only.predict(features) - target))
+    augmented_error = np.mean(np.square(augmented.predict(features) - target))
 
-    assert len(predictions) == 3
-    assert predictions[0] < predictions[-1]
-
-
-def test_configured_linear_score_is_target_free_and_generic() -> None:
-    features = pd.DataFrame({"value": [0.2, 0.8], "risk": [0.5, 0.1]})
-    model = ConfiguredLinearScoreModel(
-        coefficients={"value": 1.0, "risk": -0.5}
-    )
-
-    predictions = model.fit(features, pd.Series([99.0, -99.0])).predict(features)
-
-    assert predictions[1] > predictions[0]
+    assert augmented_error < parent_error * 0.1

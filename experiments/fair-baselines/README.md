@@ -1,0 +1,56 @@
+# Fair Baseline Development Evidence
+
+This directory records the lightweight evidence boundary for the real-data
+baseline and algorithm iterations. Full summaries, graph JSON, return traces,
+and downloaded data are stored outside the source checkout under the configured
+`TACIT_AGENT_RUN_ROOT` and `TACIT_AGENT_DATA_ROOT`.
+
+## Protocol
+
+- Official monthly Kenneth French 25-portfolio families.
+- Consumed development tasks only: Size x Book-to-Market, Size x Operating
+  Profitability, Size x Prior 12-2 Momentum, and Size x Investment.
+- Initial train/validation/prequential-test split: 42.5%/12.5%/45%, yielding
+  289/85/306 months and preserving all four market contexts in each split.
+- Forward-label purge, annual walk-forward model refits, one-month delayed
+  full-information feedback, quarterly execution, and 20 bps transaction costs.
+- Same typed action catalog, 24-step research budget, observations, and costs for
+  the candidate and strong discounted contextual Hedge baseline.
+- Dependence-aware 12-month circular block bootstrap with 10,000 resamples and
+  Holm correction across candidate-minus-baseline and candidate-minus-market.
+
+## Typed graph router
+
+The development tasks exposed that no single policy granularity dominates. A
+global validation parent worked best for a stable characteristics-linear action,
+context-specific static branches worked better when the global parent was a
+simple rule, and tree-led catalogs benefited from continued adaptive Hedge.
+
+`GraphTypedPolicyRouter` encodes this as configurable graph routes over action
+metadata rather than dataset IDs:
+
+- `characteristics + linear` global parent -> frozen global route;
+- `rule` global parent -> frozen contextual route;
+- otherwise -> adaptive contextual Hedge.
+
+This routing rule was extracted from consumed development tasks. It is not
+independent evidence and must be frozen before a new-family evaluation.
+
+## Development result
+
+The equal-weight four-family strategy produced:
+
+| Portfolio | Cumulative return | Annualized return | Sharpe |
+|---|---:|---:|---:|
+| Typed graph router | 14.7608 | 12.6512% | 0.6714 |
+| Discounted contextual Hedge | 11.8062 | 11.7238% | 0.6424 |
+| Market beta | 10.4356 | 10.7773% | 0.7025 |
+
+The candidate exceeded the strong baseline by 0.9274 percentage points per year
+and market beta by 1.8739 points per year. Candidate-minus-baseline had a
+one-sided block-bootstrap p-value of 0.0364, but the Holm-adjusted value was
+0.0728 and the 95% interval was [-0.0007, 0.0197]. Candidate-minus-market had
+p=0.1315 and interval [-0.0128, 0.0529]. The point result is positive and
+material, but it does not pass the predeclared dual statistical gate.
+
+See `typed-router-development.json` for the compact machine-readable record.

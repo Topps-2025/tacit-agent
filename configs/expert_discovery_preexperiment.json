@@ -1,6 +1,6 @@
 {
   "project": "tacit-agent-training-only-expert-discovery",
-  "output_dir": "experiments/expert-discovery",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/expert-discovery",
   "seeds": [7, 17, 29, 43, 59],
   "analysis": {
     "candidate": "contextual_ucb",

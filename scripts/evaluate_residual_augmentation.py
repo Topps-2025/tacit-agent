@@ -5,15 +5,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tacit_agent.config import load_json
 from tacit_agent.workflow import run_preexperiment
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs" / "residual_augmentation_preexperiment.json"
-OUTPUT = ROOT / "experiments" / "residual-augmentation" / "comparison.json"
 
 
 def main() -> None:
+    output = Path(load_json(CONFIG)["output_dir"]) / "comparison.json"
     result = run_preexperiment(CONFIG)
     policy = str(result["analysis"]["candidate"])
     scenario_ids = ("fixed-parent", "standalone-mutations", "residual-augmentations")
@@ -51,7 +52,8 @@ def main() -> None:
         values["residual_minus_standalone"] = (
             values["residual-augmentations"] - values["standalone-mutations"]
         )
-    OUTPUT.write_text(
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(json.dumps(payload, indent=2, ensure_ascii=False))

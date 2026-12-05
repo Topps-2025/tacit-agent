@@ -210,6 +210,8 @@ class CrossValidatedActionPriorEncoder:
         action_features: dict[str, dict[str, float]] = {}
         for action in actions:
             features = {f"action_prior::{action.action_id}": 1.0}
+            for parent_action_id in action.metadata.get("parent_action_ids", []):
+                features[f"parent_action::{parent_action_id}"] = 1.0
             for field_name in fields:
                 category = str(action.metadata.get(field_name, "unspecified"))
                 features[f"{field_name}::{category}"] = 1.0

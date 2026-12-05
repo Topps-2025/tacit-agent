@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tacit_agent.config import load_json
 from tacit_agent.workflow import run_preexperiment
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs" / "expert_discovery_preexperiment.json"
-OUTPUT = ROOT / "experiments" / "expert-discovery" / "catalog-comparison.json"
 
 
 def _metric(result: dict, scenario_id: str, policy_id: str, metric: str) -> float:
@@ -22,6 +22,7 @@ def _metric(result: dict, scenario_id: str, policy_id: str, metric: str) -> floa
 
 
 def main() -> None:
+    output = Path(load_json(CONFIG)["output_dir"]) / "catalog-comparison.json"
     result = run_preexperiment(CONFIG)
     scenario_ids = (
         "fixed-catalog",
@@ -68,7 +69,8 @@ def main() -> None:
         "metrics": comparison,
         "retained_action_ids_by_scenario_and_seed": retained_by_scenario,
     }
-    OUTPUT.write_text(
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(json.dumps(payload, indent=2, ensure_ascii=False))
