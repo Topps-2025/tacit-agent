@@ -74,12 +74,15 @@ therefore does not generalize under the current action catalog.
 
 The first domain-neutral expert-construction and retention slice is now
 implemented. In a five-seed synthetic benchmark, a fixed raw-linear catalog
-achieves mean test RankIC 0.313, while the training-only discovery catalog reaches
-0.807. Every seed independently retains the intended interaction and periodic
-experts. The learned contextual UCB policy matches the validation-reference
-selection in this controlled setting. The very large synthetic return and Sharpe
-differences are mechanism diagnostics produced by deliberately strong simulated
-signals and are not financial performance claims.
+achieves mean test RankIC 0.313. With the same finite grammar and a strict
+three-candidate proposal budget, target-blind flat allocation reaches 0.575 while
+proposal-window evidence-guided allocation reaches 0.807. Flat allocation retains
+only the intended interaction expert in every seed; guided allocation retains
+both the interaction and periodic experts in every seed. The learned contextual
+UCB policy matches the validation-reference selection in this controlled setting.
+The very large synthetic return and Sharpe differences are mechanism diagnostics
+produced by deliberately strong simulated signals and are not financial
+performance claims.
 
 The next milestone is to broaden the grammar beyond representation operators to
 model, objective, and holding-period mutations; compare graph/tacit-guided

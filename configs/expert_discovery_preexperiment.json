@@ -121,8 +121,8 @@
       "description": "A fixed raw-linear expert catalog cannot express all contexts."
     },
     {
-      "id": "training-only-discovery",
-      "description": "The catalog is expanded using proposal-only diagnostics and later purged OOS retention.",
+      "id": "flat-budgeted-discovery",
+      "description": "Three candidates are allocated by a target-blind canonical ordering before purged OOS retention.",
       "override": {
         "expert_discovery": {
           "entrypoint": "tacit_agent.discovery:TrainingOnlyExpertDiscovery",
@@ -147,7 +147,53 @@
                 "sine_frequencies": [1.0, 2.0, 3.0],
                 "include_original": false,
                 "maximum_interactions": 3,
-                "max_candidates": 6,
+                "max_candidates": 3,
+                "ranking": "canonical"
+              }
+            },
+            "n_splits": 3,
+            "validation_periods": 16,
+            "minimum_train_periods": 60,
+            "label_delay_periods": 1,
+            "reward_metric": "rank_ic",
+            "minimum_effect": 0.1,
+            "fdr_level": 0.1,
+            "bootstrap_samples": 399,
+            "bootstrap_block_length": 3,
+            "max_retained": 3,
+            "seed": "${seed}"
+          }
+        }
+      }
+    },
+    {
+      "id": "evidence-guided-discovery",
+      "description": "The same three-candidate budget is allocated by proposal-window diagnostics before purged OOS retention.",
+      "override": {
+        "expert_discovery": {
+          "entrypoint": "tacit_agent.discovery:TrainingOnlyExpertDiscovery",
+          "params": {
+            "generator": {
+              "entrypoint": "tacit_agent.discovery:CompositionalExpertGenerator",
+              "params": {
+                "model_templates": [
+                  {
+                    "model_family": "linear",
+                    "model": {
+                      "entrypoint": "tacit_agent.models:SklearnRegressorAdapter",
+                      "params": {
+                        "estimator_entrypoint": "sklearn.linear_model:Ridge",
+                        "estimator_params": {"alpha": 1.0},
+                        "standardize": true
+                      }
+                    }
+                  }
+                ],
+                "operator_families": ["identity", "interaction", "sine"],
+                "sine_frequencies": [1.0, 2.0, 3.0],
+                "include_original": false,
+                "maximum_interactions": 3,
+                "max_candidates": 3,
                 "ranking": "diagnostic"
               }
             },

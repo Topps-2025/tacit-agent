@@ -30,8 +30,10 @@ Allow the planner to propose new branches using a typed operator library. Introd
 
 **Status:** first executable slice completed. A finite typed grammar proposes
 representation-model experts on a proposal window, and later purged OOS evidence
-with BH-FDR determines retention. The remaining comparison is graph/tacit-guided
-proposal allocation versus flat search under an identical proposal budget.
+with BH-FDR determines retention. Under an identical three-candidate budget,
+proposal-window evidence guidance outperforms target-blind flat allocation on the
+synthetic benchmark. The remaining step is cross-task graph/tacit transfer rather
+than same-task correlation guidance.
 
 ## Stage 4: Bounded harness evolution
 

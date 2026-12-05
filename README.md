@@ -70,7 +70,7 @@ Run the reproducible pre-experiment:
 tacit-agent preexperiment --config configs/preexperiment.json
 ```
 
-Run the fixed-catalog versus training-only expert-discovery benchmark:
+Run the fixed-catalog, flat-search, and evidence-guided expert-discovery benchmark:
 
 ```bash
 python scripts/evaluate_expert_discovery.py

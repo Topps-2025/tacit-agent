@@ -23,8 +23,11 @@ def _metric(result: dict, scenario_id: str, policy_id: str, metric: str) -> floa
 
 def main() -> None:
     result = run_preexperiment(CONFIG)
-    fixed_id = "fixed-catalog"
-    discovery_id = "training-only-discovery"
+    scenario_ids = (
+        "fixed-catalog",
+        "flat-budgeted-discovery",
+        "evidence-guided-discovery",
+    )
     metrics = ["rank_ic_mean", "sharpe", "cumulative_return"]
     policies = {
         "learned_policy": str(result["analysis"]["candidate"]),
@@ -33,10 +36,8 @@ def main() -> None:
     comparison = {
         label: {
             metric: {
-                "fixed_catalog": _metric(result, fixed_id, policy_id, metric),
-                "training_only_discovery": _metric(
-                    result, discovery_id, policy_id, metric
-                ),
+                scenario_id: _metric(result, scenario_id, policy_id, metric)
+                for scenario_id in scenario_ids
             }
             for metric in metrics
         }
@@ -44,21 +45,28 @@ def main() -> None:
     }
     for policy_metrics in comparison.values():
         for values in policy_metrics.values():
-            values["difference"] = (
-                values["training_only_discovery"] - values["fixed_catalog"]
+            values["guided_minus_flat"] = (
+                values["evidence-guided-discovery"]
+                - values["flat-budgeted-discovery"]
             )
-    discovery_runs = result["scenarios"][discovery_id]["runs"]
-    retained_by_seed = {
-        str(run["seed"]): run["expert_discovery"]["retained_action_ids"]
-        for run in discovery_runs
+            values["guided_minus_fixed"] = (
+                values["evidence-guided-discovery"] - values["fixed-catalog"]
+            )
+    retained_by_scenario = {
+        scenario_id: {
+            str(run["seed"]): run["expert_discovery"]["retained_action_ids"]
+            for run in result["scenarios"][scenario_id]["runs"]
+        }
+        for scenario_id in scenario_ids[1:]
     }
     payload = {
         "controlled_difference": (
-            "Only the training-only expert-discovery layer differs between scenarios."
+            "Flat and evidence-guided discovery use the same grammar, three-candidate "
+            "proposal budget, OOS retention rule, models, splits, and policy budget."
         ),
         "comparison_policies": policies,
         "metrics": comparison,
-        "retained_action_ids_by_seed": retained_by_seed,
+        "retained_action_ids_by_scenario_and_seed": retained_by_scenario,
     }
     OUTPUT.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

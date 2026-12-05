@@ -164,6 +164,8 @@ that graph priors and group transfer can improve over a strong online expert
 baseline, but the improvement does not survive the frozen size-momentum holdout.
 The system therefore does not establish live profitability, capacity,
 market-impact robustness, or cross-family tacit-rule transfer. The next bottleneck
-is demonstrating that graph/tacit-guided construction beats flat structured
-search under matched proposal and compute budgets, followed by a frozen real-data
-holdout, not further selector tuning on the existing datasets.
+is replacing the current proposal-window correlation diagnostic with graph/tacit
+transfer learned from prior tasks, followed by a frozen real-data holdout. The
+current synthetic benchmark already separates evidence-guided from target-blind
+flat search under the same grammar and three-candidate budget; it does not yet
+show cross-task tacit transfer.

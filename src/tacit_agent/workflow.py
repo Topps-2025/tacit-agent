@@ -1235,6 +1235,23 @@ def run_preexperiment(config_path: str | Path) -> dict[str, Any]:
     if not output_dir.is_absolute():
         output_dir = Path(config_path).resolve().parent.parent / output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
+    scenario_catalogs = [
+        {
+            "actions": deep_merge(config["common"], scenario.get("override", {}))[
+                "actions"
+            ],
+            "expert_discovery": deep_merge(
+                config["common"], scenario.get("override", {})
+            ).get("expert_discovery"),
+        }
+        for scenario in config["scenarios"]
+    ]
+    base_catalog_hashes = {
+        _canonical_hash({"actions": item["actions"]}) for item in scenario_catalogs
+    }
+    full_catalog_contract_hashes = {
+        _canonical_hash(item) for item in scenario_catalogs
+    }
     result: dict[str, Any] = {
         "project": config["project"],
         "config_hash": _canonical_hash(config),
@@ -1246,6 +1263,11 @@ def run_preexperiment(config_path: str | Path) -> dict[str, Any]:
         "fairness_contract": {
             "same_temporal_split": True,
             "same_action_catalog": True,
+            "same_action_catalog_scope": "within each scenario",
+            "same_base_action_catalog_across_scenarios": len(base_catalog_hashes) == 1,
+            "same_catalog_construction_across_scenarios": (
+                len(full_catalog_contract_hashes) == 1
+            ),
             "same_research_budget": True,
             "same_transaction_costs": True,
             "test_hidden_from_policy": str(
