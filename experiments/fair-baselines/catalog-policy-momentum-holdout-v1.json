@@ -1,0 +1,17 @@
+{
+  "status": "frozen-independent-catalog-policy-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "9d4a86f",
+  "families": ["momentum-1-0", "momentum-60-13"],
+  "intervention": "policy_router_only_on_shared_generated_catalog",
+  "composite": {
+    "candidate": {"cumulative_return": 4.613311473387958, "annualized_return": 0.087894964144207, "sharpe": 0.44131125786603154},
+    "baseline": {"cumulative_return": 11.54181569679325, "annualized_return": 0.12362251792604596, "sharpe": 0.5641911053472646},
+    "market": {"cumulative_return": 10.435566097004278, "annualized_return": 0.10777254901960784, "sharpe": 0.7024938792814089}
+  },
+  "comparisons": {
+    "candidate-minus-baseline-policy": {"annualized_mean_difference": -0.035727553781838964, "annualized_mean_ci": [-0.07183966128524305, -0.008636543092051165], "holm_adjusted_p_value": 1.0, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": -0.019877584875400867, "annualized_mean_ci": [-0.05661473068107964, 0.01908869930906114], "holm_adjusted_p_value": 1.0, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-momentum-holdout-suite-v1/frozen-catalog-policy-holdout-evidence.json"
+}
