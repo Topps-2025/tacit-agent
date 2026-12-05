@@ -52,11 +52,18 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--portfolio-url", default=DEFAULT_HOLDOUT_URL)
     parser.add_argument("--secondary-rank-feature", default="profitability_rank")
+    parser.add_argument("--expert-discovery-config", type=Path)
+    parser.add_argument("--algorithm-commit", required=True)
     args = parser.parse_args()
     config = _holdout_config(
         load_json(args.config), args.portfolio_url, args.secondary_rank_feature
     )
     common = config["common"]
+    if args.expert_discovery_config is not None:
+        discovery_config = load_json(args.expert_discovery_config)
+        common["expert_discovery"] = discovery_config.get(
+            "expert_discovery", discovery_config
+        )
     scenario = config["scenarios"][0]
     prepared = _prepare_scenario(scenario, common, int(common["evaluation_seed"]))
     online_rewards = _precompute_online_rewards(
@@ -108,6 +115,7 @@ def main() -> int:
     baseline = str(config["analysis"]["baseline"])
     result = {
         "status": "frozen_independent_holdout",
+        "algorithm_commit": args.algorithm_commit,
         "portfolio_url": args.portfolio_url,
         "secondary_rank_feature": args.secondary_rank_feature,
         "hyperparameters_changed_after_holdout": False,
@@ -116,6 +124,7 @@ def main() -> int:
             "validation": int(prepared["split"].validation["date"].nunique()),
             "test": int(prepared["split"].test["date"].nunique()),
         },
+        "expert_discovery": prepared["expert_discovery"],
         "policies": results,
         "candidate_minus_baseline": {
             metric: float(results[candidate][metric] - results[baseline][metric])

@@ -343,6 +343,35 @@ class TrainingOnlyExpertDiscovery:
         for fit_dates, validation_dates in folds:
             fit_frame = train[train[panel.date_column].isin(fit_dates)]
             validation_frame = train[train[panel.date_column].isin(validation_dates)]
+            if fit_scope == "global":
+                for action in actions:
+                    operator = instantiate(_replace_seed_marker(action.operator, self.seed))
+                    model = instantiate(_replace_seed_marker(action.model, self.seed))
+                    operator.fit(fit_frame, panel.feature_columns)
+                    fit_features = operator.transform(fit_frame, panel.feature_columns)
+                    validation_features = operator.transform(
+                        validation_frame, panel.feature_columns
+                    )
+                    model.fit(fit_features, fit_frame[panel.target_column])
+                    predictions = pd.Series(
+                        model.predict(validation_features), index=validation_frame.index
+                    )
+                    for context_id in contexts:
+                        context_validation = validation_frame[
+                            validation_frame[panel.context_column].astype(str)
+                            == context_id
+                        ]
+                        if context_validation.empty:
+                            continue
+                        rewards = self._reward_series(
+                            panel,
+                            context_validation,
+                            predictions.loc[context_validation.index].to_numpy(),
+                        )
+                        evidence[(context_id, action.action_id)].extend(
+                            float(value) for value in rewards.to_numpy()
+                        )
+                continue
             for context_id in contexts:
                 context_fit = fit_frame[
                     fit_frame[panel.context_column].astype(str) == context_id
@@ -352,16 +381,15 @@ class TrainingOnlyExpertDiscovery:
                 ]
                 if context_fit.empty or context_validation.empty:
                     continue
-                model_fit = fit_frame if fit_scope == "global" else context_fit
                 for action in actions:
                     operator = instantiate(_replace_seed_marker(action.operator, self.seed))
                     model = instantiate(_replace_seed_marker(action.model, self.seed))
-                    operator.fit(model_fit, panel.feature_columns)
-                    fit_features = operator.transform(model_fit, panel.feature_columns)
+                    operator.fit(context_fit, panel.feature_columns)
+                    fit_features = operator.transform(context_fit, panel.feature_columns)
                     validation_features = operator.transform(
                         context_validation, panel.feature_columns
                     )
-                    model.fit(fit_features, model_fit[panel.target_column])
+                    model.fit(fit_features, context_fit[panel.target_column])
                     predictions = model.predict(validation_features)
                     rewards = self._reward_series(panel, context_validation, predictions)
                     evidence[(context_id, action.action_id)].extend(
