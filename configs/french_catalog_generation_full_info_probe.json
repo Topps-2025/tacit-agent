@@ -1,0 +1,35 @@
+{
+  "project": "tacit-agent-directional-catalog-generation-full-info-probe",
+  "base_config": "french25_benchmark.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-generation-full-info-probe",
+  "seeds": [7],
+  "policy_id": "discounted_contextual_hedge",
+  "base_scenario": "base-catalog",
+  "generated_scenario": "graph-generated-catalog",
+  "common_override": {
+    "splitter": {
+      "entrypoint": "tacit_agent.data:RatioTemporalSplitter",
+      "params": {"train_fraction": 0.425, "validation_fraction": 0.125}
+    },
+    "research_budget": 24,
+    "validation_feedback_mode": "full_information",
+    "online_feedback_mode": "full_information"
+  },
+  "action_generator": {
+    "entrypoint": "tacit_agent.action_generators:DirectionalCharacteristicGridGenerator",
+    "params": {
+      "size_feature": "size_rank",
+      "secondary_metadata_key": "secondary_rank_feature",
+      "include_positive_secondary": false,
+      "id_prefix": "graph"
+    }
+  },
+  "bootstrap": {
+    "annualization": 12,
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}

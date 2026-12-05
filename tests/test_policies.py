@@ -5,6 +5,10 @@ from tacit_agent.policies import (
     GraphTacitPriorUCBPolicy,
     GraphResidualOverlayHedgePolicy,
     GraphConservativeBranchPolicy,
+    GraphPolicyMixtureHedge,
+    GraphOptimisticUCBPolicy,
+    GraphNeighborUCBPolicy,
+    GeneratedBranchGuardHedge,
     GraphTypedPolicyRouter,
     HierarchicalGraphTacitUCBPolicy,
 )
@@ -265,3 +269,149 @@ def test_typed_router_selects_global_contextual_and_adaptive_modes() -> None:
     )
     assert adaptive_policy.recommend(("calm",))["calm"] == "tree"
     assert adaptive_policy.audit_state()["mode"] == "adaptive"
+
+
+def test_graph_policy_mixture_combines_granularities_and_updates_meta_weights() -> None:
+    contexts = ("calm", "stress")
+    actions = ("positive", "negative")
+    policy = GraphPolicyMixtureHedge(
+        discount=0.0,
+        global_weight=0.5,
+        group_weight=0.25,
+        prior_weight=0.0,
+        meta_discount=0.0,
+        meta_temperature=0.05,
+        minimum_expert_weight=0.05,
+        complexity_penalty=0.0,
+        ensemble_size=2,
+        ensemble_temperature=0.05,
+        seed=4,
+    )
+    policy.configure(
+        {context: {} for context in contexts},
+        {
+            "positive": {
+                "representation::characteristics": 1.0,
+                "signal_direction::positive": 1.0,
+            },
+            "negative": {
+                "representation::characteristics": 1.0,
+                "signal_direction::negative": 1.0,
+            },
+        },
+    )
+    policy.reset(contexts, actions)
+    policy.observe_full_information(
+        "calm", {"positive": 0.2, "negative": -0.1}
+    )
+    policy.observe_full_information(
+        "stress", {"positive": -0.1, "negative": 0.3}
+    )
+    policy.freeze_research_state()
+
+    first = policy.recommend(contexts)
+    assert all(isinstance(value, dict) for value in first.values())
+    assert all(abs(sum(value.values()) - 1.0) < 1e-12 for value in first.values())
+
+    before = policy.audit_state()["meta_weights"]["calm"]
+    policy.observe_full_information(
+        "calm", {"positive": 0.4, "negative": -0.2}
+    )
+    after = policy.audit_state()["meta_weights"]["calm"]
+
+    assert after != before
+    assert after["global"] > 0.0
+    assert after["contextual"] > 0.0
+    assert policy.audit_state()["mode"] == "online-policy-mixture"
+
+
+def test_graph_optimistic_ucb_explores_every_action_then_decays_prior_bonus() -> None:
+    policy = GraphOptimisticUCBPolicy(
+        exploration=0.0,
+        graph_bonus=1.0,
+        direct_weight=1.0,
+        abstraction_weight=0.0,
+        ensemble_size=1,
+        seed=1,
+    )
+    policy.configure(
+        {"regime": {"action_prior::a": 0.4, "action_prior::b": 0.1}},
+        {
+            "a": {"action_prior::a": 1.0},
+            "b": {"action_prior::b": 1.0},
+        },
+    )
+    policy.reset(("regime",), ("a", "b"))
+
+    first = policy.select("regime")
+    assert first == "a"
+    policy.update("regime", first, -0.2)
+    second = policy.select("regime")
+    assert second == "b"
+    policy.update("regime", second, 0.3)
+
+    assert policy.recommend(("regime",))["regime"] == "b"
+
+
+def test_graph_neighbor_ucb_propagates_fractional_evidence_only_over_edges() -> None:
+    policy = GraphNeighborUCBPolicy(
+        exploration=0.0,
+        transfer_rate=0.2,
+        minimum_similarity=0.25,
+        ensemble_size=1,
+        seed=1,
+    )
+    policy.configure(
+        {"regime": {}},
+        {
+            "source": {
+                "representation::characteristics": 1.0,
+                "signal_direction::positive": 1.0,
+            },
+            "neighbor": {
+                "representation::characteristics": 1.0,
+                "signal_direction::positive": 1.0,
+            },
+            "remote": {
+                "representation::risk": 1.0,
+                "signal_direction::negative": 1.0,
+            },
+        },
+    )
+    policy.reset(("regime",), ("source", "neighbor", "remote"))
+    policy.update("regime", "source", 0.3)
+
+    assert policy._counts["regime"]["source"] == 1.0
+    assert policy._counts["regime"]["neighbor"] == 0.2
+    assert policy._counts["regime"]["remote"] == 0
+    assert policy.audit_state()["directed_transfer_edges"] == 2
+
+
+def test_generated_branch_guard_can_open_and_close_after_delayed_feedback() -> None:
+    policy = GeneratedBranchGuardHedge(
+        discount=0.0,
+        minimum_advantage=0.0,
+        ensemble_size=1,
+        generated_action_prefix="graph-",
+        seed=1,
+    )
+    policy.reset(("regime",), ("base", "graph-branch"))
+    policy.observe_full_information(
+        "regime", {"base": 0.2, "graph-branch": 0.1}
+    )
+    policy.freeze_research_state()
+
+    assert policy.recommend(("regime",))["regime"] == "base"
+    assert policy.audit_state()["open_contexts"] == []
+
+    policy.observe_full_information(
+        "regime", {"base": 0.0, "graph-branch": 0.3}
+    )
+    assert policy.recommend(("regime",))["regime"] == "graph-branch"
+    assert policy.audit_state()["open_contexts"] == ["regime"]
+
+    policy.observe_full_information(
+        "regime", {"base": 0.4, "graph-branch": -0.1}
+    )
+    assert policy.recommend(("regime",))["regime"] == "base"
+    assert policy.audit_state()["open_contexts"] == []

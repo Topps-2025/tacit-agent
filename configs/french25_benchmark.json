@@ -43,7 +43,7 @@
         "stability_penalty": 1.0,
         "reward_metric": "top_quantile_long_only",
         "reward_quantile": 0.1,
-        "metadata_fields": ["representation", "model_family"],
+        "metadata_fields": ["representation", "model_family", "signal_direction", "interaction"],
         "seed": 0
       }
     },
@@ -122,7 +122,7 @@
           "entrypoint": "tacit_agent.models:ConfiguredLinearScoreModel",
           "params": {"coefficients": {"bm_rank": 1.0}}
         },
-        "metadata": {"representation": "characteristics", "model_family": "rule"}
+        "metadata": {"representation": "characteristics", "model_family": "rule", "signal_direction": "positive", "interaction": "secondary"}
       },
       {
         "id": "momentum-score",
@@ -237,6 +237,30 @@
       {
         "id": "graph_typed_policy_router",
         "plugin": {"entrypoint": "tacit_agent.policies:GraphTypedPolicyRouter", "params": {"discount": 0.9, "ensemble_size": 9, "ensemble_temperature": 0.005, "global_routes": [{"model_family": "linear", "representation": "characteristics"}], "contextual_routes": [{"model_family": "rule"}], "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_policy_mixture_hedge",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphPolicyMixtureHedge", "params": {"discount": 0.9, "global_weight": 0.5, "group_weight": 0.25, "prior_weight": 0.1, "meta_discount": 0.9, "meta_temperature": 0.005, "minimum_expert_weight": 0.05, "complexity_penalty": 0.001, "ensemble_size": 9, "ensemble_temperature": 0.005, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_optimistic_ucb",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphOptimisticUCBPolicy", "params": {"exploration": 0.05, "graph_bonus": 1.0, "direct_weight": 1.0, "abstraction_weight": 0.5, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_neighbor_ucb_005",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphNeighborUCBPolicy", "params": {"exploration": 0.05, "transfer_rate": 0.05, "minimum_similarity": 0.25, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_neighbor_ucb_015",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphNeighborUCBPolicy", "params": {"exploration": 0.05, "transfer_rate": 0.15, "minimum_similarity": 0.25, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "graph_neighbor_ucb_030",
+        "plugin": {"entrypoint": "tacit_agent.policies:GraphNeighborUCBPolicy", "params": {"exploration": 0.05, "transfer_rate": 0.30, "minimum_similarity": 0.25, "ensemble_size": 3, "ensemble_temperature": 0.05, "seed": "${seed}"}}
+      },
+      {
+        "id": "generated_branch_guard_hedge",
+        "plugin": {"entrypoint": "tacit_agent.policies:GeneratedBranchGuardHedge", "params": {"discount": 0.9, "minimum_advantage": 0.0, "generated_action_prefix": "graph-", "ensemble_size": 9, "ensemble_temperature": 0.005, "seed": "${seed}"}}
       }
     ],
     "research_budget": 24,

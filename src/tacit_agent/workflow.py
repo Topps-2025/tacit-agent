@@ -691,6 +691,8 @@ def _run_seed(
             action.action_id for action in _build_actions(merged["actions"])
         ):
             raise ValueError("prepared evaluations do not match the base action catalog")
+        if state.get("action_generator_spec") != merged.get("action_generator"):
+            raise ValueError("prepared evaluations do not match the action generator")
     panel = state["panel"]
     split = state["split"]
     actions = state["actions"]
@@ -736,6 +738,7 @@ def _run_seed(
             metadata=action.metadata,
         )
     discovery = state.get("expert_discovery")
+    action_generation = state.get("action_generation")
     if discovery is not None:
         for record in discovery["records"]:
             action_id = str(record["action_id"])
@@ -901,6 +904,7 @@ def _run_seed(
             for context_id in context_ids
         },
         "expert_discovery": discovery,
+        "action_generation": action_generation,
         "policies": evaluated,
     }
 
@@ -916,7 +920,25 @@ def _prepare_scenario(
     splitter = instantiate(merged["splitter"])
     split = splitter.split(panel)
     base_actions = _build_actions(merged["actions"])
-    actions = base_actions
+    generated_actions: tuple[ActionDefinition, ...] = ()
+    action_generation_payload = None
+    if "action_generator" in merged:
+        generator = instantiate(merged["action_generator"])
+        generated_actions = tuple(generator.generate(panel, base_actions))
+        generated_ids = [action.action_id for action in generated_actions]
+        if len(generated_ids) != len(set(generated_ids)):
+            raise ValueError("action generator returned duplicate action ids")
+        overlap = set(generated_ids) & {action.action_id for action in base_actions}
+        if overlap:
+            raise ValueError(
+                f"generated action ids overlap the base catalog: {sorted(overlap)}"
+            )
+        action_generation_payload = {
+            "generator": merged["action_generator"],
+            "generated_action_ids": generated_ids,
+        }
+    catalog_actions = base_actions + generated_actions
+    actions = catalog_actions
     discovery_payload = None
     if "expert_discovery" in merged:
         discovery_train = _purge_unobservable_labels(
@@ -930,7 +952,7 @@ def _prepare_scenario(
         discovery_result = discovery_engine.discover(
             panel,
             discovery_train,
-            base_actions,
+            catalog_actions,
             fit_scope=str(merged.get("fit_scope", "per_context")),
         )
         actions = base_actions + discovery_result.retained_actions
@@ -964,6 +986,7 @@ def _prepare_scenario(
         "panel": panel,
         "split": split,
         "base_action_ids": tuple(action.action_id for action in base_actions),
+        "action_generator_spec": merged.get("action_generator"),
         "actions": actions,
         "evaluations": evaluations,
         "context_ids": context_ids,
@@ -972,6 +995,7 @@ def _prepare_scenario(
         "budget": int(merged["research_budget"]),
         "descriptors": descriptors,
         "expert_discovery": discovery_payload,
+        "action_generation": action_generation_payload,
     }
 
 
@@ -1252,6 +1276,9 @@ def run_preexperiment(config_path: str | Path) -> dict[str, Any]:
             "actions": deep_merge(config["common"], scenario.get("override", {}))[
                 "actions"
             ],
+            "action_generator": deep_merge(
+                config["common"], scenario.get("override", {})
+            ).get("action_generator"),
             "expert_discovery": deep_merge(
                 config["common"], scenario.get("override", {})
             ).get("expert_discovery"),
@@ -1259,7 +1286,13 @@ def run_preexperiment(config_path: str | Path) -> dict[str, Any]:
         for scenario in config["scenarios"]
     ]
     base_catalog_hashes = {
-        _canonical_hash({"actions": item["actions"]}) for item in scenario_catalogs
+        _canonical_hash(
+            {
+                "actions": item["actions"],
+                "action_generator": item["action_generator"],
+            }
+        )
+        for item in scenario_catalogs
     }
     full_catalog_contract_hashes = {
         _canonical_hash(item) for item in scenario_catalogs
@@ -1282,10 +1315,8 @@ def run_preexperiment(config_path: str | Path) -> dict[str, Any]:
             ),
             "same_research_budget": True,
             "same_transaction_costs": True,
-            "test_hidden_from_policy": str(
-                config["common"].get("deployment_mode", "static")
-            )
-            == "static",
+            "test_hidden_from_policy": True,
+            "test_outcomes_available_before_decision": False,
             "online_feedback_is_delayed": str(
                 config["common"].get("deployment_mode", "static")
             )

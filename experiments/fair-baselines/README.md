@@ -54,3 +54,13 @@ p=0.1315 and interval [-0.0128, 0.0529]. The point result is positive and
 material, but it does not pass the predeclared dual statistical gate.
 
 See `typed-router-development.json` for the compact machine-readable record.
+
+## Directional catalog generation
+
+`DirectionalCharacteristicGridGenerator` expands a compatible Size x Secondary
+panel into negative-direction, size-axis, and four corner actions from the panel
+schema rather than a dataset identifier. Across seven consumed families, its
+equal-weight development portfolio reached 12.44% annualized return versus
+11.36% for the original catalog and 10.78% for market beta. Both paired point
+differences were positive, but their block-bootstrap intervals included zero.
+See `catalog-generation-development.json`; this is development evidence only.

@@ -1,0 +1,53 @@
+{
+  "project": "tacit-agent-graph-neighbor-sweep",
+  "base_config": "french25_benchmark.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-graph-neighbor-sweep",
+  "seeds": [7, 17, 29, 43, 59],
+  "policy_ids": [
+    "contextual_ucb_ensemble",
+    "graph_neighbor_ucb_005",
+    "graph_neighbor_ucb_015",
+    "graph_neighbor_ucb_030"
+  ],
+  "variants": [
+    {
+      "id": "graph-neighbor-selected-feedback",
+      "description": "Development sweep for typed graph message passing under matched selected feedback.",
+      "override": {
+        "splitter": {
+          "entrypoint": "tacit_agent.data:RatioTemporalSplitter",
+          "params": {"train_fraction": 0.425, "validation_fraction": 0.125}
+        },
+        "descriptor_encoder": {
+          "entrypoint": "tacit_agent.descriptors:CrossValidatedActionPriorEncoder",
+          "params": {
+            "n_splits": 4,
+            "validation_periods": 24,
+            "minimum_train_periods": 180,
+            "label_delay_periods": 1,
+            "shrinkage": 12.0,
+            "stability_penalty": 1.0,
+            "reward_metric": "top_quantile_long_only",
+            "reward_quantile": 0.1,
+            "metadata_fields": ["representation", "model_family", "signal_direction", "interaction"],
+            "seed": 0
+          }
+        },
+        "research_budget": 24,
+        "validation_feedback_mode": "selected",
+        "online_feedback_mode": "selected"
+      }
+    }
+  ],
+  "primary_scenario": "graph-neighbor-selected-feedback",
+  "candidate": "graph_neighbor_ucb_015",
+  "baseline": "contextual_ucb_ensemble",
+  "annualization": 12,
+  "bootstrap": {
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}

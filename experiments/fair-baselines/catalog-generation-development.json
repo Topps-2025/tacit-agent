@@ -1,0 +1,31 @@
+{
+  "status": "consumed-development-evidence",
+  "intervention": "configuration-driven directional characteristic action generator",
+  "families": 7,
+  "family_weighting": "equal",
+  "observations": 306,
+  "candidate": {
+    "cumulative_return": 13.1837417994183,
+    "annualized_return": 0.124410077797067,
+    "sharpe": 0.62245211271165
+  },
+  "base_catalog": {
+    "cumulative_return": 9.94308824049476,
+    "annualized_return": 0.113618670331517,
+    "sharpe": 0.57900726715421
+  },
+  "market": {
+    "cumulative_return": 10.4355660970043,
+    "annualized_return": 0.107772549019608,
+    "sharpe": 0.702493879281409
+  },
+  "candidate_minus_base_catalog": {
+    "annualized_mean_difference": 0.01079140746555,
+    "passes_strict_gate": false
+  },
+  "candidate_minus_market": {
+    "annualized_mean_difference": 0.016637528777459,
+    "passes_strict_gate": false
+  },
+  "interpretation": "Positive economic point estimates across all consumed families, but the paired block-bootstrap intervals still include zero."
+}

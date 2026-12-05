@@ -147,3 +147,13 @@ The routing rule was extracted from the four consumed tasks. The next valid step
 is to freeze the implementation and evaluate it once on a new portfolio family.
 Complete generated traces remain under the configured external run root; the
 compact record is tracked in `experiments/fair-baselines/`.
+
+## Directional catalog-generation milestone
+
+A typed action generator now derives negative-direction, size-axis, and corner
+experts from the panel's `secondary_rank_feature` metadata. It contains no
+factor-family name branches and is serializable through the plugin contract.
+Across seven consumed families, the equal-weight generated catalog reaches
+13.1837 cumulative and 12.4410% annualized return, versus 9.9431 and 11.3619%
+for the original catalog and 10.4356 and 10.7773% for market beta. The economic
+point estimates are positive, but the paired uncertainty gates remain open.

@@ -1,0 +1,8 @@
+{
+  "extends": "french_catalog_generation_family_suite.json",
+  "project": "tacit-agent-guarded-directional-catalog-family-suite",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-guarded-catalog-family-suite",
+  "policy_id": "generated_branch_guard_hedge",
+  "baseline_policy_id": "discounted_contextual_hedge",
+  "reuse_candidate_summaries": false
+}

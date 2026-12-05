@@ -171,6 +171,226 @@ class ContextualUCBPolicy:
 
 
 @dataclass(slots=True)
+class GraphNeighborUCBPolicy(ContextualUCBPolicy):
+    """Propagate selected-action rewards to typed graph neighbors as soft evidence."""
+
+    transfer_rate: float = 0.15
+    minimum_similarity: float = 0.25
+    group_prefixes: tuple[str, ...] = (
+        "representation",
+        "model_family",
+        "signal_direction",
+        "interaction",
+    )
+    _action_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _similarities: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+
+    def configure(
+        self,
+        context_features: dict[str, dict[str, float]],
+        action_features: dict[str, dict[str, float]],
+    ) -> None:
+        self._action_features = action_features
+
+    def _active_groups(self, action_id: str) -> set[str]:
+        prefixes = tuple(f"{value}::" for value in self.group_prefixes)
+        return {
+            key
+            for key, value in self._action_features[action_id].items()
+            if value > 0 and key.startswith(prefixes)
+        }
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if not self._action_features:
+            raise RuntimeError("graph-neighbor policy requires action descriptors")
+        if not 0 <= self.transfer_rate <= 1:
+            raise ValueError("transfer_rate must be in [0, 1]")
+        if not 0 <= self.minimum_similarity <= 1:
+            raise ValueError("minimum_similarity must be in [0, 1]")
+        ContextualUCBPolicy.reset(self, context_ids, action_ids)
+        groups = {action_id: self._active_groups(action_id) for action_id in action_ids}
+        self._similarities = {action_id: {} for action_id in action_ids}
+        for source in action_ids:
+            for target in action_ids:
+                if source == target:
+                    similarity = 1.0
+                else:
+                    denominator = math.sqrt(len(groups[source]) * len(groups[target]))
+                    similarity = (
+                        len(groups[source] & groups[target]) / denominator
+                        if denominator > 0
+                        else 0.0
+                    )
+                self._similarities[source][target] = float(similarity)
+
+    def update(self, context_id: str, action_id: str, reward: float) -> None:
+        self._steps[context_id] += 1
+        for target_id, similarity in self._similarities[action_id].items():
+            if target_id == action_id:
+                weight = 1.0
+            elif similarity >= self.minimum_similarity:
+                weight = self.transfer_rate * similarity
+            else:
+                continue
+            self._counts[context_id][target_id] += weight
+            self._sums[context_id][target_id] += weight * reward
+
+    def audit_state(self) -> dict[str, object]:
+        edges = sum(
+            1
+            for source, targets in self._similarities.items()
+            for target, value in targets.items()
+            if source != target and value >= self.minimum_similarity
+        )
+        return {
+            "transfer_rate": self.transfer_rate,
+            "minimum_similarity": self.minimum_similarity,
+            "directed_transfer_edges": edges,
+            "group_prefixes": list(self.group_prefixes),
+        }
+
+
+@dataclass(slots=True)
+class GeneratedBranchGuardHedge:
+    """Open or close generated branches from delayed, context-level evidence."""
+
+    discount: float = 0.9
+    ensemble_size: int = 9
+    ensemble_temperature: float = 0.005
+    seed: int = 0
+    minimum_advantage: float = 0.0
+    generated_action_prefix: str = "graph-"
+    _rng: np.random.Generator = field(init=False, repr=False)
+    _scores: dict[str, dict[str, float]] = field(default_factory=dict, init=False)
+    _observations: dict[str, dict[str, int]] = field(
+        default_factory=dict, init=False
+    )
+    _all_actions: tuple[str, ...] = field(default=(), init=False)
+    _base_actions: tuple[str, ...] = field(default=(), init=False)
+    _generated_actions: tuple[str, ...] = field(default=(), init=False)
+    _allowed_actions: dict[str, tuple[str, ...]] = field(
+        default_factory=dict, init=False
+    )
+    _advantages: dict[str, float] = field(default_factory=dict, init=False)
+    _phase: str = field(default="validation", init=False)
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if self.minimum_advantage < 0:
+            raise ValueError("minimum_advantage must be non-negative")
+        if not 0 <= self.discount < 1:
+            raise ValueError("discount must be in [0, 1)")
+        self._rng = np.random.default_rng(self.seed)
+        self._scores = {
+            context_id: {action_id: 0.0 for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._observations = {
+            context_id: {action_id: 0 for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._all_actions = action_ids
+        self._generated_actions = tuple(
+            action_id
+            for action_id in action_ids
+            if action_id.startswith(self.generated_action_prefix)
+        )
+        self._base_actions = tuple(
+            action_id for action_id in action_ids if action_id not in self._generated_actions
+        )
+        if not self._base_actions or not self._generated_actions:
+            raise ValueError("branch guard requires both base and generated actions")
+        self._allowed_actions = {context_id: self._base_actions for context_id in context_ids}
+        self._advantages = {context_id: float("-inf") for context_id in context_ids}
+        self._phase = "validation"
+
+    def _update_score(self, context_id: str, action_id: str, reward: float) -> None:
+        count = self._observations[context_id][action_id]
+        self._scores[context_id][action_id] = float(
+            reward
+            if count == 0
+            else self.discount * self._scores[context_id][action_id]
+            + (1.0 - self.discount) * reward
+        )
+        self._observations[context_id][action_id] = count + 1
+
+    def _refresh_allowed(self, context_id: str) -> None:
+        scores = self._scores[context_id]
+        advantage = float(
+            max(scores[action_id] for action_id in self._generated_actions)
+            - max(scores[action_id] for action_id in self._base_actions)
+        )
+        self._advantages[context_id] = advantage
+        self._allowed_actions[context_id] = (
+            self._all_actions if advantage > self.minimum_advantage else self._base_actions
+        )
+
+    def freeze_research_state(self) -> None:
+        for context_id in self._scores:
+            self._refresh_allowed(context_id)
+        self._phase = "online"
+
+    def _allowed_scores(self, context_id: str) -> dict[str, float]:
+        return {
+            action_id: self._scores[context_id][action_id]
+            for action_id in self._allowed_actions[context_id]
+        }
+
+    def select(self, context_id: str) -> str:
+        scores = self._scores[context_id] if self._phase == "validation" else self._allowed_scores(context_id)
+        unobserved = [
+            action_id
+            for action_id in scores
+            if self._observations[context_id][action_id] == 0
+        ]
+        if unobserved:
+            return str(self._rng.choice(sorted(unobserved)))
+        return _argmax_with_random_tie(scores, self._rng)
+
+    def update(self, context_id: str, action_id: str, reward: float) -> None:
+        self._update_score(context_id, action_id, reward)
+
+    def observe_full_information(
+        self, context_id: str, rewards: dict[str, float]
+    ) -> None:
+        if set(rewards) != set(self._scores[context_id]):
+            raise ValueError("full-information rewards must cover every action")
+        for action_id, reward in rewards.items():
+            self._update_score(context_id, action_id, reward)
+        if self._phase == "online":
+            self._refresh_allowed(context_id)
+
+    def recommend(
+        self, context_ids: tuple[str, ...]
+    ) -> dict[str, str | dict[str, float]]:
+        return {
+            context_id: _recommendation_from_scores(
+                self._allowed_scores(context_id),
+                self._rng,
+                self.ensemble_size,
+                self.ensemble_temperature,
+            )
+            for context_id in context_ids
+        }
+
+    def audit_state(self) -> dict[str, object]:
+        return {
+            "mode": self._phase,
+            "minimum_advantage": self.minimum_advantage,
+            "generated_actions": list(self._generated_actions),
+            "context_advantages": dict(self._advantages),
+            "open_contexts": sorted(
+                context_id
+                for context_id, advantage in self._advantages.items()
+                if advantage > self.minimum_advantage
+            ),
+        }
+
+
+@dataclass(slots=True)
 class ContextualThompsonPolicy:
     """Independent Gaussian Thompson sampling for each context-action pair."""
 
@@ -503,6 +723,76 @@ class HierarchicalGraphTacitUCBPolicy(GraphTacitPriorUCBPolicy):
             )
             for context_id in context_ids
         }
+
+
+@dataclass(slots=True)
+class GraphOptimisticUCBPolicy(GraphTacitPriorUCBPolicy):
+    """Use graph evidence as a decaying optimistic bonus, not pseudo-observations."""
+
+    graph_bonus: float = 1.0
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if not self._context_features or not self._action_features:
+            raise RuntimeError("graph-optimistic policy requires configured descriptors")
+        if self.graph_bonus < 0 or self.exploration < 0:
+            raise ValueError("graph bonus and exploration must be non-negative")
+        self._rng = np.random.default_rng(self.seed)
+        self._counts = {
+            context_id: {action_id: 0.0 for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._sums = {
+            context_id: {action_id: 0.0 for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._steps = {context_id: 0 for context_id in context_ids}
+
+    def _scores(self, context_id: str) -> dict[str, float]:
+        scores: dict[str, float] = {}
+        for action_id, count in self._counts[context_id].items():
+            empirical = self._sums[context_id][action_id] / max(count, 1.0)
+            uncertainty = self.exploration * math.sqrt(
+                math.log(max(self._steps[context_id] + 2, 2)) / max(count, 1.0)
+            )
+            graph = self.graph_bonus * self._compatibility(
+                context_id, action_id
+            ) / math.sqrt(count + 1.0)
+            scores[action_id] = float(empirical + uncertainty + graph)
+        return scores
+
+    def select(self, context_id: str) -> str:
+        unobserved = [
+            action_id
+            for action_id, count in self._counts[context_id].items()
+            if count == 0
+        ]
+        if unobserved:
+            priors = {
+                action_id: self._compatibility(context_id, action_id)
+                for action_id in unobserved
+            }
+            return _argmax_with_random_tie(priors, self._rng)
+        return _argmax_with_random_tie(self._scores(context_id), self._rng)
+
+    def recommend(
+        self, context_ids: tuple[str, ...]
+    ) -> dict[str, str | dict[str, float]]:
+        recommendations: dict[str, str | dict[str, float]] = {}
+        for context_id in context_ids:
+            empirical = {
+                action_id: self._sums[context_id][action_id] / max(count, 1.0)
+                + self.graph_bonus
+                * self._compatibility(context_id, action_id)
+                / math.sqrt(count + 1.0)
+                for action_id, count in self._counts[context_id].items()
+            }
+            recommendations[context_id] = _recommendation_from_scores(
+                empirical,
+                self._rng,
+                self.ensemble_size,
+                self.ensemble_temperature,
+            )
+        return recommendations
 
 
 @dataclass(slots=True)
@@ -1120,4 +1410,279 @@ class GraphTypedPolicyRouter(DiscountedContextualHedgePolicy):
             "context_champions": dict(self._context_champions),
             "global_routes": [dict(route) for route in self.global_routes],
             "contextual_routes": [dict(route) for route in self.contextual_routes],
+        }
+
+
+@dataclass(slots=True)
+class GraphPolicyMixtureHedge(DiscountedContextualHedgePolicy):
+    """Aggregate policy granularities and graph abstractions with delayed feedback."""
+
+    global_weight: float = 0.5
+    group_weight: float = 0.25
+    prior_weight: float = 0.1
+    meta_discount: float = 0.9
+    meta_temperature: float = 0.005
+    minimum_expert_weight: float = 0.05
+    complexity_penalty: float = 0.001
+    group_prefixes: tuple[str, ...] = (
+        "representation",
+        "model_family",
+        "signal_direction",
+        "interaction",
+    )
+    _context_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _action_features: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _global_scores: dict[str, float] = field(default_factory=dict, init=False)
+    _group_scores: dict[str, float] = field(default_factory=dict, init=False)
+    _global_champion: str | None = field(default=None, init=False)
+    _context_champions: dict[str, str] = field(default_factory=dict, init=False)
+    _meta_scores: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _last_experts: dict[str, dict[str, dict[str, float]]] = field(
+        default_factory=dict, init=False
+    )
+    _rounds: dict[str, int] = field(default_factory=dict, init=False)
+    _phase: str = field(default="validation", init=False)
+
+    _EXPERTS = ("global", "contextual", "adaptive", "graph")
+
+    def configure(
+        self,
+        context_features: dict[str, dict[str, float]],
+        action_features: dict[str, dict[str, float]],
+    ) -> None:
+        self._context_features = context_features
+        self._action_features = action_features
+
+    def _group_keys(self, action_id: str) -> tuple[str, ...]:
+        prefixes = tuple(f"{value}::" for value in self.group_prefixes)
+        return tuple(
+            sorted(
+                key
+                for key, value in self._action_features[action_id].items()
+                if value > 0 and key.startswith(prefixes)
+            )
+        )
+
+    def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
+        if not self._context_features or not self._action_features:
+            raise RuntimeError("graph policy mixture requires configured descriptors")
+        if not 0 <= self.meta_discount < 1:
+            raise ValueError("meta_discount must be in [0, 1)")
+        if self.meta_temperature <= 0:
+            raise ValueError("meta_temperature must be positive")
+        if not 0 <= self.minimum_expert_weight < 1 / len(self._EXPERTS):
+            raise ValueError("minimum_expert_weight is outside the feasible range")
+        if min(self.global_weight, self.group_weight, self.prior_weight) < 0:
+            raise ValueError("graph mixture weights must be non-negative")
+        DiscountedContextualHedgePolicy.reset(self, context_ids, action_ids)
+        self._global_scores = {action_id: 0.0 for action_id in action_ids}
+        self._group_scores = {
+            key: 0.0
+            for action_id in action_ids
+            for key in self._group_keys(action_id)
+        }
+        self._global_champion = None
+        self._context_champions = {}
+        self._meta_scores = {
+            context_id: {expert: 0.0 for expert in self._EXPERTS}
+            for context_id in context_ids
+        }
+        self._last_experts = {}
+        self._rounds = {context_id: 0 for context_id in context_ids}
+        self._phase = "validation"
+
+    @staticmethod
+    def _softmax(scores: dict[str, float], temperature: float) -> dict[str, float]:
+        keys = tuple(sorted(scores))
+        values = np.asarray([scores[key] for key in keys], dtype=float)
+        logits = (values - values.max()) / temperature
+        weights = np.exp(np.clip(logits, -50.0, 50.0))
+        weights /= weights.sum()
+        return {key: float(value) for key, value in zip(keys, weights)}
+
+    def _action_distribution(self, scores: dict[str, float]) -> dict[str, float]:
+        recommendation = _recommendation_from_scores(
+            scores,
+            self._rng,
+            self.ensemble_size,
+            self.ensemble_temperature,
+        )
+        return (
+            {recommendation: 1.0}
+            if isinstance(recommendation, str)
+            else dict(recommendation)
+        )
+
+    def _compatibility(self, context_id: str, action_id: str) -> float:
+        context = self._context_features[context_id]
+        direct = float(context.get(f"action_prior::{action_id}", 0.0))
+        abstractions = [
+            float(context.get(key, 0.0)) for key in self._group_keys(action_id)
+        ]
+        return float(np.mean(abstractions)) if abstractions else direct
+
+    def _graph_scores(self, context_id: str) -> dict[str, float]:
+        prior_scale = self.prior_weight / math.sqrt(self._rounds[context_id] + 1.0)
+        denominator = 1.0 + self.global_weight + self.group_weight
+        scores: dict[str, float] = {}
+        for action_id, local in self._scores[context_id].items():
+            groups = self._group_keys(action_id)
+            group_score = (
+                float(np.mean([self._group_scores[key] for key in groups]))
+                if groups
+                else 0.0
+            )
+            scores[action_id] = float(
+                (
+                    local
+                    + self.global_weight * self._global_scores[action_id]
+                    + self.group_weight * group_score
+                )
+                / denominator
+                + prior_scale * self._compatibility(context_id, action_id)
+            )
+        return scores
+
+    def _expert_distributions(
+        self, context_id: str
+    ) -> dict[str, dict[str, float]]:
+        if self._global_champion is None:
+            raise RuntimeError("graph policy mixture was not frozen")
+        return {
+            "global": {self._global_champion: 1.0},
+            "contextual": {self._context_champions[context_id]: 1.0},
+            "adaptive": self._action_distribution(self._scores[context_id]),
+            "graph": self._action_distribution(self._graph_scores(context_id)),
+        }
+
+    def _meta_weights(self, context_id: str) -> dict[str, float]:
+        raw = self._softmax(self._meta_scores[context_id], self.meta_temperature)
+        floor = self.minimum_expert_weight
+        residual = 1.0 - floor * len(self._EXPERTS)
+        return {expert: floor + residual * raw[expert] for expert in self._EXPERTS}
+
+    def select(self, context_id: str) -> str:
+        if self._phase == "validation":
+            return _argmax_with_random_tie(self._graph_scores(context_id), self._rng)
+        recommendation = self.recommend((context_id,))[context_id]
+        if isinstance(recommendation, str):
+            return recommendation
+        return _argmax_with_random_tie(recommendation, self._rng)
+
+    def _update_graph_scores(self, context_id: str, rewards: dict[str, float]) -> None:
+        DiscountedContextualHedgePolicy.observe_full_information(
+            self, context_id, rewards
+        )
+        for action_id, reward in rewards.items():
+            self._global_scores[action_id] = float(
+                self.discount * self._global_scores[action_id]
+                + (1.0 - self.discount) * reward
+            )
+        grouped: dict[str, list[float]] = {}
+        for action_id, reward in rewards.items():
+            for key in self._group_keys(action_id):
+                grouped.setdefault(key, []).append(float(reward))
+        for key, values in grouped.items():
+            group_reward = float(np.mean(values))
+            self._group_scores[key] = float(
+                self.discount * self._group_scores[key]
+                + (1.0 - self.discount) * group_reward
+            )
+        self._rounds[context_id] += 1
+
+    def observe_full_information(
+        self, context_id: str, rewards: dict[str, float]
+    ) -> None:
+        if self._phase == "online" and context_id in self._last_experts:
+            for expert, distribution in self._last_experts[context_id].items():
+                expert_reward = sum(
+                    weight * float(rewards[action_id])
+                    for action_id, weight in distribution.items()
+                )
+                self._meta_scores[context_id][expert] = float(
+                    self.meta_discount * self._meta_scores[context_id][expert]
+                    + (1.0 - self.meta_discount) * expert_reward
+                )
+        self._update_graph_scores(context_id, rewards)
+
+    def update(self, context_id: str, action_id: str, reward: float) -> None:
+        if self._phase == "online":
+            raise ValueError("graph policy mixture requires full-information feedback")
+        DiscountedContextualHedgePolicy.update(self, context_id, action_id, reward)
+
+    def freeze_research_state(self) -> None:
+        context_ids = tuple(self._scores)
+        action_ids = tuple(next(iter(self._scores.values())))
+        global_scores = {
+            action_id: float(
+                np.mean([self._scores[context_id][action_id] for context_id in context_ids])
+            )
+            for action_id in action_ids
+        }
+        self._global_champion = _argmax_with_random_tie(global_scores, self._rng)
+        self._context_champions = {
+            context_id: _argmax_with_random_tie(self._scores[context_id], self._rng)
+            for context_id in context_ids
+        }
+        penalties = {
+            "global": 0.0,
+            "contextual": self.complexity_penalty,
+            "adaptive": 1.5 * self.complexity_penalty,
+            "graph": 2.0 * self.complexity_penalty,
+        }
+        for context_id in context_ids:
+            experts = self._expert_distributions(context_id)
+            for expert, distribution in experts.items():
+                utility = sum(
+                    weight * self._scores[context_id][action_id]
+                    for action_id, weight in distribution.items()
+                )
+                self._meta_scores[context_id][expert] = float(
+                    utility - penalties[expert]
+                )
+        self._phase = "online"
+
+    def recommend(
+        self, context_ids: tuple[str, ...]
+    ) -> dict[str, str | dict[str, float]]:
+        if self._phase == "validation":
+            return {
+                context_id: self._action_distribution(self._graph_scores(context_id))
+                for context_id in context_ids
+            }
+        recommendations: dict[str, dict[str, float]] = {}
+        for context_id in context_ids:
+            experts = self._expert_distributions(context_id)
+            meta = self._meta_weights(context_id)
+            combined: dict[str, float] = {}
+            for expert, distribution in experts.items():
+                for action_id, action_weight in distribution.items():
+                    combined[action_id] = combined.get(action_id, 0.0) + (
+                        meta[expert] * action_weight
+                    )
+            total = sum(combined.values())
+            recommendations[context_id] = {
+                action_id: value / total for action_id, value in combined.items()
+            }
+            self._last_experts[context_id] = experts
+        return recommendations
+
+    def audit_state(self) -> dict[str, object]:
+        return {
+            "mode": "online-policy-mixture" if self._phase == "online" else self._phase,
+            "global_champion": self._global_champion,
+            "context_champions": dict(self._context_champions),
+            "meta_weights": {
+                context_id: self._meta_weights(context_id)
+                for context_id in self._meta_scores
+            }
+            if self._phase == "online"
+            else {},
+            "group_prefixes": list(self.group_prefixes),
         }
