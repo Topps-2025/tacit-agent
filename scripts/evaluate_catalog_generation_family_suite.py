@@ -79,6 +79,12 @@ def _assembled_config(
         common.pop("descriptor_encoder", None)
     common = deep_merge(common, manifest["common_override"])
     common["action_generator"] = deepcopy(manifest["action_generator"])
+    policy_override = manifest.get("policy_override")
+    if policy_override:
+        common["policies"] = [
+            deep_merge(policy, policy_override)
+            for policy in common["policies"]
+        ]
     provider = common["data_provider"]["params"]
     provider["portfolio_url"] = str(family["portfolio_url"])
     primary_feature = str(family.get("primary_rank_feature", "size_rank"))

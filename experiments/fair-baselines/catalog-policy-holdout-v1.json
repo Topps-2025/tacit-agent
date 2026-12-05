@@ -1,0 +1,17 @@
+{
+  "status": "frozen-independent-catalog-policy-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "19d4749",
+  "families": ["book-to-market-investment", "book-to-market-operating-profitability", "operating-profitability-investment"],
+  "intervention": "policy_router_only_on_shared_generated_catalog",
+  "composite": {
+    "candidate": {"cumulative_return": 13.38454638610405, "annualized_return": 0.12310429552518673, "sharpe": 0.650001568025493},
+    "baseline": {"cumulative_return": 14.091267186279834, "annualized_return": 0.12481517185811833, "sharpe": 0.6620393271493172},
+    "market": {"cumulative_return": 10.435566097004278, "annualized_return": 0.10777254901960784, "sharpe": 0.7024938792814089}
+  },
+  "comparisons": {
+    "candidate-minus-baseline-policy": {"annualized_mean_difference": -0.0017108763329316133, "annualized_mean_ci": [-0.026303313346567932, 0.02128800483677466], "holm_adjusted_p_value": 0.561043895610439, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": 0.015331746505578857, "annualized_mean_ci": [-0.01825753299178706, 0.05078047322296704], "holm_adjusted_p_value": 0.3685631436856314, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-holdout-suite-v1/frozen-catalog-policy-holdout-evidence.json"
+}

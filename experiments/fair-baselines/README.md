@@ -81,3 +81,25 @@ before test deployment. On the same seven consumed families it reached 12.76%
 annualized return versus 11.36% for the original catalog and 10.78% for market
 beta. The point differences were +1.40 and +1.99 percentage points per year,
 but both uncertainty gates remained open. This is development evidence only.
+
+## Unseen coordinate-family holdout
+
+The preregistered holdout changed the portfolio coordinate system to three
+previously unused combinations: BEME x Investment, BEME x Operating
+Profitability, and Operating Profitability x Investment. Candidate and baseline
+shared the generated action catalog, temporal split, 24-step budget, delayed
+full-information feedback, refits, and transaction costs. The candidate was the
+validation-frozen `GraphCatalogPolicyRouter`; the baseline was
+`DiscountedContextualHedge`.
+
+The candidate reached 12.31% annualized return versus 12.48% for the baseline
+and 10.78% for market beta. Candidate-minus-baseline was -0.17 percentage
+points per year with Holm-adjusted p=0.561; candidate-minus-market was +1.53
+points with Holm-adjusted p=0.369. Both gates failed. The compact immutable
+record is `catalog-policy-holdout-v1.json`; full traces remain on D:.
+
+After this holdout, a validation-recommendation utility correction and a
+0.0025 conservative threshold were tested only on consumed development
+families. The threshold probe reached 11.92% annualized versus 11.36% for the
+baseline, but its 95% interval still crossed zero and Holm-adjusted p=0.333.
+It is not independent evidence and does not reverse the holdout failure.

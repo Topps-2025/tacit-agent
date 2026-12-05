@@ -1491,7 +1491,22 @@ class GraphCatalogPolicyRouter:
     _generated_rewards: dict[str, list[float]] = field(
         default_factory=dict, init=False
     )
+    _validation_sums: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _validation_counts: dict[str, dict[str, int]] = field(
+        default_factory=dict, init=False
+    )
     _routes: dict[str, str] = field(default_factory=dict, init=False)
+    _base_recommendations: dict[str, str | dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _generated_recommendations: dict[str, str | dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _validation_advantages: dict[str, float] = field(
+        default_factory=dict, init=False
+    )
     _phase: str = field(default="validation", init=False)
 
     def configure(
@@ -1535,7 +1550,18 @@ class GraphCatalogPolicyRouter:
         self._pending = {}
         self._base_rewards = {context_id: [] for context_id in context_ids}
         self._generated_rewards = {context_id: [] for context_id in context_ids}
+        self._validation_sums = {
+            context_id: {action_id: 0.0 for action_id in action_ids}
+            for context_id in context_ids
+        }
+        self._validation_counts = {
+            context_id: {action_id: 0 for action_id in action_ids}
+            for context_id in context_ids
+        }
         self._routes = {context_id: "base" for context_id in context_ids}
+        self._base_recommendations = {}
+        self._generated_recommendations = {}
+        self._validation_advantages = {}
         self._phase = "validation"
 
     def _policies(
@@ -1572,6 +1598,9 @@ class GraphCatalogPolicyRouter:
             self._generated_rewards[context_id].append(
                 float(rewards[generated_action])
             )
+            for action_id, reward in rewards.items():
+                self._validation_sums[context_id][action_id] += float(reward)
+                self._validation_counts[context_id][action_id] += 1
         base.observe_full_information(
             context_id,
             {action_id: rewards[action_id] for action_id in self._base_actions},
@@ -1581,12 +1610,35 @@ class GraphCatalogPolicyRouter:
     def freeze_research_state(self) -> None:
         base, generated = self._policies()
         generated.freeze_research_state()
+        base_recommendations = base.recommend(tuple(self._routes))
+        generated_recommendations = generated.recommend(tuple(self._routes))
+        self._base_recommendations = dict(base_recommendations)
+        self._generated_recommendations = dict(generated_recommendations)
+
+        def utility(context_id: str, recommendation: str | dict[str, float]) -> float:
+            weights = (
+                {recommendation: 1.0}
+                if isinstance(recommendation, str)
+                else recommendation
+            )
+            total = sum(float(value) for value in weights.values())
+            if total <= 0:
+                raise ValueError("policy recommendation must have positive weight")
+            return float(
+                sum(
+                    float(weight)
+                    * self._validation_sums[context_id][action_id]
+                    / max(self._validation_counts[context_id][action_id], 1)
+                    for action_id, weight in weights.items()
+                )
+                / total
+            )
+
         for context_id in self._routes:
-            base_values = self._base_rewards[context_id]
-            generated_values = self._generated_rewards[context_id]
-            if not base_values or len(base_values) != len(generated_values):
-                raise ValueError("catalog routes require paired validation evidence")
-            advantage = float(np.mean(generated_values) - np.mean(base_values))
+            advantage = utility(
+                context_id, generated_recommendations[context_id]
+            ) - utility(context_id, base_recommendations[context_id])
+            self._validation_advantages[context_id] = advantage
             self._routes[context_id] = (
                 "generated"
                 if advantage > self.minimum_validation_advantage
@@ -1615,14 +1667,33 @@ class GraphCatalogPolicyRouter:
             "mode": self._phase,
             "routes": dict(self._routes),
             "validation_advantages": {
-                context_id: float(
-                    np.mean(self._generated_rewards[context_id])
-                    - np.mean(self._base_rewards[context_id])
-                )
+                context_id: float(self._validation_advantages[context_id])
                 for context_id in self._routes
             },
+            "base_recommendations": dict(self._base_recommendations),
+            "generated_recommendations": dict(self._generated_recommendations),
             "generated_policy": generated.audit_state(),
         }
+
+    def _recommendation_utility(
+        self, context_id: str, recommendation: str | dict[str, float]
+    ) -> float:
+        weights = (
+            {recommendation: 1.0}
+            if isinstance(recommendation, str)
+            else recommendation
+        )
+        total = sum(float(value) for value in weights.values())
+        return float(
+            sum(
+                float(weight)
+                * self._validation_sums[context_id][action_id]
+                / max(self._validation_counts[context_id][action_id], 1)
+                for action_id, weight in weights.items()
+            )
+            / total
+        )
+
 
 
 @dataclass(slots=True)

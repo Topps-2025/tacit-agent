@@ -1,0 +1,13 @@
+{
+  "extends": "french_catalog_policy_router_family_suite.json",
+  "project": "tacit-agent-catalog-policy-router-threshold-0025",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-router-threshold-0025",
+  "policy_override": {
+    "plugin": {
+      "params": {
+        "minimum_validation_advantage": 0.0025
+      }
+    }
+  },
+  "reuse_candidate_summaries": false
+}

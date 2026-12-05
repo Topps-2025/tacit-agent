@@ -179,3 +179,13 @@ families it reaches 12.76% annualized return versus 11.36% for the original
 catalog and 10.78% for market beta. The point advantage is material but not
 statistically decisive; the next test therefore changes the factor-coordinate
 family rather than tuning this result further.
+
+The frozen policy-router holdout on three previously unused factor-coordinate
+families failed. Candidate and baseline used the same generated action catalog;
+the candidate reached 12.31% annualized return, versus 12.48% for the baseline
+and 10.78% for market beta. Candidate-minus-baseline was -0.17 percentage
+points per year (Holm p=0.561), while candidate-minus-market was +1.53 points
+(Holm p=0.369). A subsequent 0.0025 validation advantage threshold improved a
+consumed development probe to 11.92% versus 11.36%, but its interval crossed
+zero. The current framework is therefore executable and fair, but it has not
+yet demonstrated a statistically reliable real-data advantage.
