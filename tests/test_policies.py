@@ -1,6 +1,7 @@
 from tacit_agent.policies import (
     ContextualUCBPolicy,
     DirectEvidencePriorUCBPolicy,
+    DiscountedContextualHedgePolicy,
     GlobalUCBPolicy,
     GraphTacitPriorUCBPolicy,
     GraphResidualOverlayHedgePolicy,
@@ -475,7 +476,7 @@ def test_catalog_policy_router_uses_paired_validation_meta_route() -> None:
         discount=0.0,
         ensemble_size=1,
         generated_action_prefix="graph-",
-        minimum_validation_advantage=0.0,
+        minimum_validation_advantage=-1.0,
         seed=2,
     )
     policy.configure(
@@ -515,9 +516,9 @@ def test_catalog_policy_router_abstains_when_validation_advantage_is_not_stable(
         },
     )
     policy.reset(("calm",), ("base", "graph-branch"))
-    policy.observe_validation_evidence("calm", "base", (0.2, 0.2, 0.2, 0.2))
+    policy.observe_validation_evidence("calm", "base", (0.4, 0.4, 0.0, 0.0))
     policy.observe_validation_evidence(
-        "calm", "graph-branch", (0.4, 0.4, 0.0, 0.0)
+        "calm", "graph-branch", (0.2, 0.2, 0.2, 0.2)
     )
     policy.select("calm")
     policy.observe_full_information(
@@ -526,7 +527,7 @@ def test_catalog_policy_router_abstains_when_validation_advantage_is_not_stable(
     policy.freeze_research_state()
 
     assert policy.audit_state()["routes"] == {"calm": "base"}
-    assert policy.audit_state()["validation_consistency"] == {"calm": 0.5}
+    assert policy.audit_state()["validation_consistency"] == {"calm": 1.0}
 
 
 def test_catalog_policy_router_uses_frozen_route_during_online_selection() -> None:
@@ -547,9 +548,9 @@ def test_catalog_policy_router_uses_frozen_route_during_online_selection() -> No
         },
     )
     policy.reset(("calm",), ("base", "graph-branch"))
-    policy.observe_validation_evidence("calm", "base", (0.2, 0.2, 0.2, 0.2))
+    policy.observe_validation_evidence("calm", "base", (0.4, 0.4, 0.0, 0.0))
     policy.observe_validation_evidence(
-        "calm", "graph-branch", (0.4, 0.4, 0.0, 0.0)
+        "calm", "graph-branch", (0.2, 0.2, 0.2, 0.2)
     )
     policy.select("calm")
     policy.observe_full_information(
@@ -558,4 +559,39 @@ def test_catalog_policy_router_uses_frozen_route_during_online_selection() -> No
     policy.freeze_research_state()
 
     assert policy.audit_state()["routes"] == {"calm": "base"}
-    assert policy.select("calm") == "base"
+    assert "graph-branch" in policy.audit_state()["base_recommendations"]["calm"]
+    assert policy.select("calm") == "graph-branch"
+
+
+def test_catalog_policy_router_base_branch_matches_shared_catalog_baseline() -> None:
+    policy = GraphCatalogPolicyRouter(
+        discount=0.0,
+        ensemble_size=1,
+        generated_action_prefix="graph-",
+        minimum_validation_advantage=1.0,
+        seed=5,
+    )
+    action_features = {
+        "base": {"model_family::linear": 1.0},
+        "graph-branch": {"model_family::rule": 1.0},
+    }
+    policy.configure({"calm": {}}, action_features)
+    policy.reset(("calm",), tuple(action_features))
+    policy.select("calm")
+    policy.observe_full_information(
+        "calm", {"base": 0.0, "graph-branch": 0.3}
+    )
+    policy.freeze_research_state()
+
+    baseline = DiscountedContextualHedgePolicy(
+        discount=0.0,
+        ensemble_size=1,
+        seed=5,
+    )
+    baseline.reset(("calm",), tuple(action_features))
+    baseline.observe_full_information(
+        "calm", {"base": 0.0, "graph-branch": 0.3}
+    )
+
+    assert policy.audit_state()["routes"] == {"calm": "base"}
+    assert policy.recommend(("calm",)) == baseline.recommend(("calm",))

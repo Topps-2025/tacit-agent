@@ -1533,13 +1533,17 @@ class GraphCatalogPolicyRouter:
         if self.validation_block_size <= 0:
             raise ValueError("validation_block_size must be positive")
         self._action_ids = action_ids
-        self._base_actions = tuple(
+        generated_actions = tuple(
             action_id
             for action_id in action_ids
-            if not action_id.startswith(self.generated_action_prefix)
+            if action_id.startswith(self.generated_action_prefix)
         )
-        if not self._base_actions or len(self._base_actions) == len(action_ids):
+        if not generated_actions or len(generated_actions) == len(action_ids):
             raise ValueError("catalog policy router requires base and generated actions")
+        # The untyped branch must see the same shared action catalog as the
+        # standalone baseline. Otherwise abstention changes the action space
+        # and the candidate is not a fair paired comparison.
+        self._base_actions = tuple(action_ids)
         self._base_policy = DiscountedContextualHedgePolicy(
             discount=self.discount,
             ensemble_size=self.ensemble_size,

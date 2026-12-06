@@ -1,0 +1,19 @@
+{
+  "status": "frozen-independent-catalog-policy-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "23f4983",
+  "families": ["asia-pacific-ex-japan-size-book-to-market", "asia-pacific-ex-japan-size-operating-profitability"],
+  "context_schema": "trend-only",
+  "intervention": "fixed online route enforcement with candidate-only validation-block consistency gate on the shared generated catalog",
+  "known_limitation": "the router base branch used only non-generated actions while the standalone baseline used the full shared catalog; the failure is retained but does not establish a fair capability separation",
+  "composite": {
+    "candidate": {"cumulative_return": 1.2420409291447383, "annualized_return": 0.06603564540385701, "sharpe": 0.3804962026573417},
+    "baseline": {"cumulative_return": 1.2994686698482498, "annualized_return": 0.06906484645622173, "sharpe": 0.3798504760029993},
+    "market": {"cumulative_return": 1.2271422961965754, "annualized_return": 0.06459895287958115, "sharpe": 0.38508400054980885}
+  },
+  "comparisons": {
+    "candidate-minus-baseline-policy": {"annualized_mean_difference": -0.0030292010523647397, "annualized_mean_ci": [-0.024797249947145886, 0.019366639263245895], "holm_adjusted_p_value": 0.944905509449055, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": 0.001436692524275831, "annualized_mean_ci": [-0.03290464925077461, 0.03693275784563916], "holm_adjusted_p_value": 0.944905509449055, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-asia-pacific-ex-japan-stability-holdout-suite-v1/frozen-catalog-policy-holdout-evidence.json"
+}
