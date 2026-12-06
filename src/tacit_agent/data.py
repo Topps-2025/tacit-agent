@@ -72,7 +72,12 @@ class French25MonthlyProvider:
         weighting: str = "value",
         primary_rank_feature: str = "size_rank",
         secondary_rank_feature: str = "bm_rank",
+        context_mode: str = "trend_vol",
     ) -> None:
+        if context_mode not in {"trend_vol", "trend", "vol"}:
+            raise ValueError(
+                "context_mode must be one of: trend_vol, trend, vol"
+            )
         self.portfolio_url = portfolio_url
         self.factors_url = factors_url
         self.cache_dir = Path(cache_dir)
@@ -81,6 +86,7 @@ class French25MonthlyProvider:
         self.weighting = weighting
         self.primary_rank_feature = primary_rank_feature
         self.secondary_rank_feature = secondary_rank_feature
+        self.context_mode = context_mode
 
     def _download(self, url: str, filename: str) -> bytes:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -171,7 +177,14 @@ class French25MonthlyProvider:
         merged["vol_regime"] = np.where(
             merged["market_vol_12"] >= merged["vol_threshold"], "high-vol", "low-vol"
         )
-        merged["context"] = merged["trend_regime"] + "__" + merged["vol_regime"]
+        if self.context_mode == "trend_vol":
+            merged["context"] = (
+                merged["trend_regime"] + "__" + merged["vol_regime"]
+            )
+        elif self.context_mode == "trend":
+            merged["context"] = merged["trend_regime"]
+        elif self.context_mode == "vol":
+            merged["context"] = merged["vol_regime"]
 
         coordinates = self._portfolio_coordinates(asset_columns)
         records: list[pd.DataFrame] = []
@@ -234,6 +247,7 @@ class French25MonthlyProvider:
                 "weighting": self.weighting,
                 "primary_rank_feature": self.primary_rank_feature,
                 "secondary_rank_feature": self.secondary_rank_feature,
+                "context_mode": self.context_mode,
             },
         )
         panel.validate()

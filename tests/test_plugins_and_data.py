@@ -6,7 +6,12 @@ import pandas as pd
 import pytest
 
 from tacit_agent.config import deep_merge
-from tacit_agent.data import CSVPanelProvider, RatioTemporalSplitter, SyntheticPanelProvider
+from tacit_agent.data import (
+    CSVPanelProvider,
+    French25MonthlyProvider,
+    RatioTemporalSplitter,
+    SyntheticPanelProvider,
+)
 from tacit_agent.factors import IdentityOperator
 from tacit_agent.plugins import instantiate
 
@@ -103,3 +108,13 @@ def test_csv_provider_uses_configured_column_contract(tmp_path: Path) -> None:
     assert panel.feature_columns == ("feature",)
     assert panel.date_column == "timestamp"
     assert str(panel.frame["timestamp"].dtype).startswith("datetime64")
+
+
+def test_french_provider_rejects_unknown_context_mode() -> None:
+    with pytest.raises(ValueError, match="context_mode"):
+        French25MonthlyProvider(
+            portfolio_url="https://example.test/portfolios.zip",
+            factors_url="https://example.test/factors.zip",
+            cache_dir="unused",
+            context_mode="unknown",
+        )
