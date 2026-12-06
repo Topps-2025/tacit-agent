@@ -1,8 +1,8 @@
 {
-  "project": "tacit-agent-catalog-policy-north-america-stability-holdout-suite-v1",
-  "algorithm_commit": "dbd3992",
+  "project": "tacit-agent-catalog-policy-north-america-stability-holdout-suite-v2",
+  "algorithm_commit": "364c2ff",
   "base_config": "french25_benchmark.json",
-  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-north-america-stability-holdout-suite-v1",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-north-america-stability-holdout-suite-v2",
   "seeds": [7],
   "policy_id": "graph_catalog_policy_router",
   "baseline_policy_id": "discounted_contextual_hedge",
@@ -15,7 +15,8 @@
   "common_override": {
     "data_provider": {
       "params": {
-        "factors_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/North_America_3_Factors_CSV.zip"
+        "factors_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/North_America_3_Factors_CSV.zip",
+        "context_mode": "trend"
       }
     },
     "splitter": {
@@ -72,7 +73,7 @@
       "secondary_rank_feature": "profitability_rank"
     }
   ],
-  "primary_endpoint": "equal-weight monthly long-only net return across every preregistered unseen North America primary-secondary coordinate family",
+  "primary_endpoint": "equal-weight monthly long-only net return across every preregistered unseen North America primary-secondary coordinate family under the trend-only context schema",
   "family_selection_rule": "all two preregistered North America ME coordinate families are included with equal weight; no post-result exclusions",
   "failure_rule": "a failure is retained and cannot be converted into development evidence for the same claim",
   "minimum_annualized_difference": {
