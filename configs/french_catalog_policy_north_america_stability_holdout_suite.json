@@ -1,8 +1,8 @@
 {
-  "project": "tacit-agent-catalog-policy-north-america-stability-holdout-suite-v2",
+  "project": "tacit-agent-catalog-policy-north-america-stability-holdout-suite-v3",
   "algorithm_commit": "364c2ff",
   "base_config": "french25_benchmark.json",
-  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-north-america-stability-holdout-suite-v2",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-north-america-stability-holdout-suite-v3",
   "seeds": [7],
   "policy_id": "graph_catalog_policy_router",
   "baseline_policy_id": "discounted_contextual_hedge",
@@ -26,9 +26,9 @@
     "descriptor_encoder": {
       "entrypoint": "tacit_agent.descriptors:CrossValidatedActionPriorEncoder",
       "params": {
-        "n_splits": 4,
-        "validation_periods": 24,
-        "minimum_train_periods": 180,
+        "n_splits": 3,
+        "validation_periods": 18,
+        "minimum_train_periods": 120,
         "label_delay_periods": 1,
         "shrinkage": 12.0,
         "stability_penalty": 1.0,
