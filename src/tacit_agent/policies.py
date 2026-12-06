@@ -1472,6 +1472,10 @@ class GraphCatalogPolicyRouter:
     minimum_validation_advantage: float = 0.0
     minimum_validation_consistency: float = 0.0
     validation_block_size: int = 12
+    adapt_online: bool = False
+    online_meta_discount: float = 0.9
+    online_meta_temperature: float = 0.005
+    minimum_base_weight: float = 0.2
     global_routes: list[dict[str, str]] = field(default_factory=list)
     contextual_routes: list[dict[str, str]] = field(default_factory=list)
     _context_features: dict[str, dict[str, float]] = field(
@@ -1515,6 +1519,16 @@ class GraphCatalogPolicyRouter:
     _validation_consistency: dict[str, float] = field(
         default_factory=dict, init=False
     )
+    _online_meta_scores: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
+    _pending_recommendations: dict[
+        str,
+        tuple[str | dict[str, float], str | dict[str, float]],
+    ] = field(default_factory=dict, init=False)
+    _online_branch_weights: dict[str, dict[str, float]] = field(
+        default_factory=dict, init=False
+    )
     _phase: str = field(default="validation", init=False)
 
     def configure(
@@ -1532,6 +1546,12 @@ class GraphCatalogPolicyRouter:
             raise ValueError("minimum_validation_consistency must be in [0, 1]")
         if self.validation_block_size <= 0:
             raise ValueError("validation_block_size must be positive")
+        if not 0.0 <= self.online_meta_discount < 1.0:
+            raise ValueError("online_meta_discount must be in [0, 1)")
+        if self.online_meta_temperature <= 0.0:
+            raise ValueError("online_meta_temperature must be positive")
+        if not 0.0 <= self.minimum_base_weight < 1.0:
+            raise ValueError("minimum_base_weight must be in [0, 1)")
         self._action_ids = action_ids
         generated_actions = tuple(
             action_id
@@ -1582,6 +1602,15 @@ class GraphCatalogPolicyRouter:
         self._generated_recommendations = {}
         self._validation_advantages = {}
         self._validation_consistency = {}
+        self._online_meta_scores = {
+            context_id: {"base": 0.0, "generated": 0.0}
+            for context_id in context_ids
+        }
+        self._pending_recommendations = {}
+        self._online_branch_weights = {
+            context_id: {"base": 1.0, "generated": 0.0}
+            for context_id in context_ids
+        }
         self._phase = "validation"
 
     def _policies(
@@ -1627,6 +1656,24 @@ class GraphCatalogPolicyRouter:
             for action_id, reward in rewards.items():
                 self._validation_sums[context_id][action_id] += float(reward)
                 self._validation_counts[context_id][action_id] += 1
+        elif self.adapt_online and context_id in self._pending_recommendations:
+            base_recommendation, generated_recommendation = (
+                self._pending_recommendations.pop(context_id)
+            )
+            branch_rewards = {
+                "base": self._realized_recommendation_reward(
+                    base_recommendation, rewards
+                ),
+                "generated": self._realized_recommendation_reward(
+                    generated_recommendation, rewards
+                ),
+            }
+            for branch, branch_reward in branch_rewards.items():
+                previous = self._online_meta_scores[context_id][branch]
+                self._online_meta_scores[context_id][branch] = float(
+                    self.online_meta_discount * previous
+                    + (1.0 - self.online_meta_discount) * branch_reward
+                )
         base.observe_full_information(
             context_id,
             {action_id: rewards[action_id] for action_id in self._base_actions},
@@ -1753,7 +1800,65 @@ class GraphCatalogPolicyRouter:
                 )
                 else "base"
             )
+            self._online_meta_scores[context_id] = {
+                "base": 0.0,
+                "generated": float(advantage),
+            }
         self._phase = "online"
+
+    @staticmethod
+    def _normalized_recommendation(
+        recommendation: str | dict[str, float],
+    ) -> dict[str, float]:
+        weights = (
+            {recommendation: 1.0}
+            if isinstance(recommendation, str)
+            else {key: float(value) for key, value in recommendation.items()}
+        )
+        total = sum(weights.values())
+        if total <= 0.0:
+            raise ValueError("policy recommendation must have positive weight")
+        return {key: value / total for key, value in weights.items()}
+
+    @classmethod
+    def _realized_recommendation_reward(
+        cls,
+        recommendation: str | dict[str, float],
+        rewards: dict[str, float],
+    ) -> float:
+        weights = cls._normalized_recommendation(recommendation)
+        return float(
+            sum(weight * float(rewards[action_id]) for action_id, weight in weights.items())
+        )
+
+    def _meta_weights(self, context_id: str) -> dict[str, float]:
+        scores = self._online_meta_scores[context_id]
+        values = np.asarray([scores["base"], scores["generated"]], dtype=float)
+        logits = (values - values.max()) / self.online_meta_temperature
+        raw = np.exp(np.clip(logits, -50.0, 50.0))
+        raw = raw / raw.sum()
+        base_weight = max(float(raw[0]), self.minimum_base_weight)
+        generated_weight = 1.0 - base_weight
+        return {"base": base_weight, "generated": generated_weight}
+
+    def _blend_recommendations(
+        self,
+        base_recommendation: str | dict[str, float],
+        generated_recommendation: str | dict[str, float],
+        branch_weights: dict[str, float],
+    ) -> dict[str, float]:
+        blended: dict[str, float] = {}
+        for branch, recommendation in (
+            ("base", base_recommendation),
+            ("generated", generated_recommendation),
+        ):
+            for action_id, action_weight in self._normalized_recommendation(
+                recommendation
+            ).items():
+                blended[action_id] = blended.get(action_id, 0.0) + (
+                    branch_weights[branch] * action_weight
+                )
+        return blended
 
     def recommend(
         self, context_ids: tuple[str, ...]
@@ -1761,14 +1866,27 @@ class GraphCatalogPolicyRouter:
         base, generated = self._policies()
         base_recommendations = base.recommend(context_ids)
         generated_recommendations = generated.recommend(context_ids)
-        return {
-            context_id: (
-                generated_recommendations[context_id]
-                if self._routes[context_id] == "generated"
-                else base_recommendations[context_id]
-            )
-            for context_id in context_ids
-        }
+        recommendations: dict[str, str | dict[str, float]] = {}
+        for context_id in context_ids:
+            if self._phase == "online" and self.adapt_online:
+                branch_weights = self._meta_weights(context_id)
+                self._online_branch_weights[context_id] = branch_weights
+                self._pending_recommendations[context_id] = (
+                    base_recommendations[context_id],
+                    generated_recommendations[context_id],
+                )
+                recommendations[context_id] = self._blend_recommendations(
+                    base_recommendations[context_id],
+                    generated_recommendations[context_id],
+                    branch_weights,
+                )
+            else:
+                recommendations[context_id] = (
+                    generated_recommendations[context_id]
+                    if self._routes[context_id] == "generated"
+                    else base_recommendations[context_id]
+                )
+        return recommendations
 
     def audit_state(self) -> dict[str, object]:
         _, generated = self._policies()
@@ -1785,6 +1903,15 @@ class GraphCatalogPolicyRouter:
             },
             "minimum_validation_consistency": self.minimum_validation_consistency,
             "validation_block_size": self.validation_block_size,
+            "adapt_online": self.adapt_online,
+            "online_meta_scores": {
+                context_id: dict(scores)
+                for context_id, scores in self._online_meta_scores.items()
+            },
+            "online_branch_weights": {
+                context_id: dict(weights)
+                for context_id, weights in self._online_branch_weights.items()
+            },
             "base_recommendations": dict(self._base_recommendations),
             "generated_recommendations": dict(self._generated_recommendations),
             "generated_policy": generated.audit_state(),

@@ -480,7 +480,7 @@ def test_catalog_policy_router_uses_paired_validation_meta_route() -> None:
         seed=2,
     )
     policy.configure(
-        {"calm": {}},
+        {"calm": {}, "storm": {}},
         {
             "base": {"model_family::linear": 1.0},
             "graph-branch": {"model_family::rule": 1.0},
@@ -575,7 +575,7 @@ def test_catalog_policy_router_base_branch_matches_shared_catalog_baseline() -> 
         "base": {"model_family::linear": 1.0},
         "graph-branch": {"model_family::rule": 1.0},
     }
-    policy.configure({"calm": {}}, action_features)
+    policy.configure({"calm": {}, "storm": {}}, action_features)
     policy.reset(("calm",), tuple(action_features))
     policy.select("calm")
     policy.observe_full_information(
@@ -595,3 +595,47 @@ def test_catalog_policy_router_base_branch_matches_shared_catalog_baseline() -> 
 
     assert policy.audit_state()["routes"] == {"calm": "base"}
     assert policy.recommend(("calm",)) == baseline.recommend(("calm",))
+
+
+def test_catalog_policy_router_adapts_branch_weights_from_lagged_feedback() -> None:
+    policy = GraphCatalogPolicyRouter(
+        discount=0.0,
+        ensemble_size=1,
+        generated_action_prefix="graph-",
+        minimum_validation_advantage=-1.0,
+        adapt_online=True,
+        online_meta_discount=0.0,
+        online_meta_temperature=0.1,
+        minimum_base_weight=0.1,
+        global_routes=[{"model_family": "rule"}],
+        seed=7,
+    )
+    action_features = {
+        "base": {"model_family::linear": 1.0},
+        "graph-branch": {"model_family::rule": 1.0},
+    }
+    policy.configure({"calm": {}, "storm": {}}, action_features)
+    policy.reset(("calm", "storm"), tuple(action_features))
+    policy.select("calm")
+    policy.observe_full_information(
+        "calm", {"base": 0.3, "graph-branch": 0.0}
+    )
+    policy.select("storm")
+    policy.observe_full_information(
+        "storm", {"base": 0.0, "graph-branch": 0.6}
+    )
+    policy.freeze_research_state()
+
+    policy.recommend(("calm",))
+    before = policy.audit_state()["online_branch_weights"]["calm"]["generated"]
+    policy.observe_full_information(
+        "calm", {"base": 0.4, "graph-branch": 0.0}
+    )
+    policy.recommend(("calm",))
+    after = policy.audit_state()["online_branch_weights"]["calm"]["generated"]
+
+    assert after < before
+    assert policy.audit_state()["online_meta_scores"]["calm"] == {
+        "base": 0.4,
+        "generated": 0.0,
+    }
