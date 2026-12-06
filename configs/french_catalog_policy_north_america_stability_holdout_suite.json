@@ -1,6 +1,6 @@
 {
   "project": "tacit-agent-catalog-policy-north-america-stability-holdout-suite-v3",
-  "algorithm_commit": "364c2ff",
+  "algorithm_commit": "3ff49e0",
   "base_config": "french25_benchmark.json",
   "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-north-america-stability-holdout-suite-v3",
   "seeds": [7],
