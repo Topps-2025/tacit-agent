@@ -1,0 +1,27 @@
+{
+  "extends": "french_catalog_policy_router_family_suite.json",
+  "project": "tacit-agent-catalog-policy-router-online-meta-positive-secondary-probe",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-router-online-meta-positive-secondary-probe",
+  "policy_override": {
+    "plugin": {
+      "params": {
+        "minimum_validation_consistency": 1.0,
+        "validation_block_size": 12,
+        "adapt_online": true,
+        "online_meta_discount": 0.9,
+        "online_meta_temperature": 0.005,
+        "minimum_base_weight": 0.2
+      }
+    }
+  },
+  "action_generator": {
+    "entrypoint": "tacit_agent.action_generators:DirectionalCharacteristicGridGenerator",
+    "params": {
+      "primary_metadata_key": "primary_rank_feature",
+      "secondary_metadata_key": "secondary_rank_feature",
+      "include_positive_secondary": true,
+      "id_prefix": "graph"
+    }
+  },
+  "reuse_candidate_summaries": false
+}
