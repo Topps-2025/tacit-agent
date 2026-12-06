@@ -1,0 +1,18 @@
+{
+  "status": "frozen-independent-catalog-policy-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "3ff49e0",
+  "families": ["japan-size-book-to-market", "japan-size-operating-profitability"],
+  "context_schema": "trend-only",
+  "intervention": "candidate-only validation-block consistency gate on shared generated catalog",
+  "composite": {
+    "candidate": {"cumulative_return": 4.522155661931972, "annualized_return": 0.11916405207916181, "sharpe": 0.7896999780690241},
+    "baseline": {"cumulative_return": 4.725117972167574, "annualized_return": 0.12424395203339106, "sharpe": 0.7395891251881049},
+    "market": {"cumulative_return": 2.580087129794562, "annualized_return": 0.08989947643979056, "sharpe": 0.6512070034101586}
+  },
+  "comparisons": {
+    "candidate-minus-baseline-policy": {"annualized_mean_difference": -0.005079899954229245, "annualized_mean_ci": [-0.03305699009495402, 0.021798325416296893], "holm_adjusted_p_value": 0.6423357664233577, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": 0.029264575639371248, "annualized_mean_ci": [-0.001859142617141081, 0.061861017144502026], "holm_adjusted_p_value": 0.06479352064793521, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-japan-stability-holdout-suite-v1/frozen-catalog-policy-holdout-evidence.json"
+}
