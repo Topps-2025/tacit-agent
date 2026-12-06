@@ -1,0 +1,14 @@
+{
+  "status": "frozen-independent-catalog-policy-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "c1b6671",
+  "families": ["developed-ex-us-size-book-to-market", "developed-ex-us-size-operating-profitability"],
+  "context_schema": "trend-only",
+  "intervention": "shared-catalog router with validation consistency gate and lagged online branch meta-adaptation",
+  "composite": {"candidate": {"annualized_return": 0.10709046681037321, "sharpe": 0.716646021849}, "baseline": {"annualized_return": 0.10709046681037321, "sharpe": 0.716646021849}, "market": {"annualized_return": 0.08499267015706806, "sharpe": 0.5771588173388701}},
+  "comparisons": {
+    "candidate-minus-baseline-policy": {"annualized_mean_difference": 0.0, "annualized_mean_ci": [0.0, 0.0], "holm_adjusted_p_value": 1.0, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": 0.022097796653305142, "annualized_mean_ci": [-0.002238615418747409, 0.04543690046234534], "holm_adjusted_p_value": 0.07579242075792421, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-developed-ex-us-online-meta-holdout-suite-v1/frozen-catalog-policy-holdout-evidence.json"
+}
