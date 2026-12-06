@@ -527,3 +527,35 @@ def test_catalog_policy_router_abstains_when_validation_advantage_is_not_stable(
 
     assert policy.audit_state()["routes"] == {"calm": "base"}
     assert policy.audit_state()["validation_consistency"] == {"calm": 0.5}
+
+
+def test_catalog_policy_router_uses_frozen_route_during_online_selection() -> None:
+    policy = GraphCatalogPolicyRouter(
+        discount=0.0,
+        ensemble_size=1,
+        generated_action_prefix="graph-",
+        minimum_validation_advantage=0.0,
+        minimum_validation_consistency=1.0,
+        validation_block_size=2,
+        seed=2,
+    )
+    policy.configure(
+        {"calm": {}},
+        {
+            "base": {"model_family::linear": 1.0},
+            "graph-branch": {"model_family::rule": 1.0},
+        },
+    )
+    policy.reset(("calm",), ("base", "graph-branch"))
+    policy.observe_validation_evidence("calm", "base", (0.2, 0.2, 0.2, 0.2))
+    policy.observe_validation_evidence(
+        "calm", "graph-branch", (0.4, 0.4, 0.0, 0.0)
+    )
+    policy.select("calm")
+    policy.observe_full_information(
+        "calm", {"base": 0.0, "graph-branch": 0.3}
+    )
+    policy.freeze_research_state()
+
+    assert policy.audit_state()["routes"] == {"calm": "base"}
+    assert policy.select("calm") == "base"

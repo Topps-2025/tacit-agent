@@ -1592,6 +1592,12 @@ class GraphCatalogPolicyRouter:
         base_action = base.select(context_id)
         generated_action = generated.select(context_id)
         self._pending[context_id] = (base_action, generated_action)
+        if self._phase == "online":
+            return (
+                generated_action
+                if self._routes[context_id] == "generated"
+                else base_action
+            )
         return generated_action
 
     def update(self, context_id: str, action_id: str, reward: float) -> None:
