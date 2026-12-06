@@ -1,0 +1,14 @@
+{
+  "extends": "french_catalog_policy_router_online_meta_positive_secondary_probe.json",
+  "project": "tacit-agent-catalog-policy-router-adaptive-all-actions-probe",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-router-adaptive-all-actions-probe",
+  "policy_override": {
+    "plugin": {
+      "params": {
+        "global_routes": [],
+        "contextual_routes": []
+      }
+    }
+  },
+  "reuse_candidate_summaries": false
+}
