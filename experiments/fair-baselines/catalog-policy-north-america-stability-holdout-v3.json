@@ -1,0 +1,18 @@
+{
+  "status": "frozen-independent-catalog-policy-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "3ff49e0",
+  "families": ["north-america-size-book-to-market", "north-america-size-operating-profitability"],
+  "context_schema": "trend-only",
+  "intervention": "candidate-only validation-block consistency gate on shared generated catalog",
+  "composite": {
+    "candidate": {"cumulative_return": 4.9043455715928035, "annualized_return": 0.12459628963152966, "sharpe": 0.783954814449857},
+    "baseline": {"cumulative_return": 3.6706204934483617, "annualized_return": 0.10905094664213899, "sharpe": 0.7072390941271364},
+    "market": {"cumulative_return": 6.469707154126501, "annualized_return": 0.13764816753926704, "sharpe": 0.9412099548157562}
+  },
+  "comparisons": {
+    "candidate-minus-baseline-policy": {"annualized_mean_difference": 0.015545342989390679, "annualized_mean_ci": [-0.015861110031110882, 0.04999844797733747], "holm_adjusted_p_value": 0.34096590340965904, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": -0.01305187790773735, "annualized_mean_ci": [-0.045364398153923846, 0.021022859874445042], "holm_adjusted_p_value": 0.7783221677832217, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-north-america-stability-holdout-suite-v3/frozen-catalog-policy-holdout-evidence.json"
+}
