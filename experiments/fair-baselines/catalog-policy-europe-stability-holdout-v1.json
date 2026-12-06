@@ -1,0 +1,18 @@
+{
+  "status": "frozen-independent-catalog-policy-holdout-suite",
+  "verdict": "FAIL",
+  "algorithm_commit": "3ff49e0",
+  "families": ["europe-size-book-to-market", "europe-size-operating-profitability"],
+  "context_schema": "trend-only",
+  "intervention": "candidate-only validation-block consistency gate on shared generated catalog",
+  "composite": {
+    "candidate": {"cumulative_return": 2.794922060531592, "annualized_return": 0.09952715804211404, "sharpe": 0.5713943217973414},
+    "baseline": {"cumulative_return": 3.174346980061772, "annualized_return": 0.10506644174511835, "sharpe": 0.6091282404257987},
+    "market": {"cumulative_return": 2.3728553841601947, "annualized_return": 0.09005654450261781, "sharpe": 0.5493908676078941}
+  },
+  "comparisons": {
+    "candidate-minus-baseline-policy": {"annualized_mean_difference": -0.00553928370300431, "annualized_mean_ci": [-0.033886458302638305, 0.019807276283156625], "holm_adjusted_p_value": 0.6475352464753524, "passes_gate": false},
+    "candidate-minus-market-beta": {"annualized_mean_difference": 0.00947061353949622, "annualized_mean_ci": [-0.016096890001268252, 0.03643344218220674], "holm_adjusted_p_value": 0.48735126487351266, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-europe-stability-holdout-suite-v1/frozen-catalog-policy-holdout-evidence.json"
+}
