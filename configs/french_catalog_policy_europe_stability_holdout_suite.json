@@ -1,0 +1,91 @@
+{
+  "project": "tacit-agent-catalog-policy-europe-stability-holdout-suite-v1",
+  "algorithm_commit": "3ff49e0",
+  "base_config": "french25_benchmark.json",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-europe-stability-holdout-suite-v1",
+  "seeds": [7],
+  "policy_id": "graph_catalog_policy_router",
+  "baseline_policy_id": "discounted_contextual_hedge",
+  "frozen_paths": [
+    "src/tacit_agent",
+    "configs/french25_benchmark.json",
+    "scripts/evaluate_catalog_generation_family_suite.py",
+    "scripts/evaluate_frozen_catalog_policy_holdout.py"
+  ],
+  "common_override": {
+    "data_provider": {
+      "params": {
+        "factors_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Europe_3_Factors_CSV.zip",
+        "context_mode": "trend"
+      }
+    },
+    "splitter": {
+      "entrypoint": "tacit_agent.data:RatioTemporalSplitter",
+      "params": {"train_fraction": 0.425, "validation_fraction": 0.125}
+    },
+    "descriptor_encoder": {
+      "entrypoint": "tacit_agent.descriptors:CrossValidatedActionPriorEncoder",
+      "params": {
+        "n_splits": 3,
+        "validation_periods": 18,
+        "minimum_train_periods": 120,
+        "label_delay_periods": 1,
+        "shrinkage": 12.0,
+        "stability_penalty": 1.0,
+        "reward_metric": "top_quantile_long_only",
+        "reward_quantile": 0.1,
+        "metadata_fields": ["representation", "model_family"],
+        "seed": 0
+      }
+    },
+    "research_budget": 24,
+    "validation_feedback_mode": "full_information",
+    "online_feedback_mode": "full_information"
+  },
+  "candidate_policy_override": {
+    "plugin": {
+      "params": {
+        "minimum_validation_consistency": 1.0,
+        "validation_block_size": 12
+      }
+    }
+  },
+  "action_generator": {
+    "entrypoint": "tacit_agent.action_generators:DirectionalCharacteristicGridGenerator",
+    "params": {
+      "primary_metadata_key": "primary_rank_feature",
+      "secondary_metadata_key": "secondary_rank_feature",
+      "include_positive_secondary": false,
+      "id_prefix": "graph"
+    }
+  },
+  "families": [
+    {
+      "id": "europe-size-book-to-market",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Europe_25_Portfolios_ME_BE-ME_CSV.zip",
+      "primary_rank_feature": "size_rank",
+      "secondary_rank_feature": "book_to_market_rank"
+    },
+    {
+      "id": "europe-size-operating-profitability",
+      "portfolio_url": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/Europe_25_Portfolios_ME_OP_CSV.zip",
+      "primary_rank_feature": "size_rank",
+      "secondary_rank_feature": "profitability_rank"
+    }
+  ],
+  "primary_endpoint": "equal-weight monthly long-only net return across every preregistered unseen Europe primary-secondary coordinate family under the trend-only context schema",
+  "family_selection_rule": "all two preregistered Europe ME coordinate families are included with equal weight; no post-result exclusions",
+  "failure_rule": "a failure is retained and cannot be converted into development evidence for the same claim",
+  "minimum_annualized_difference": {
+    "candidate-minus-baseline-policy": 0.005,
+    "candidate-minus-market-beta": 0.005
+  },
+  "bootstrap": {
+    "annualization": 12,
+    "block_length": 12,
+    "samples": 10000,
+    "seed": 20261206,
+    "confidence_level": 0.95,
+    "family_wise_alpha": 0.05
+  }
+}
