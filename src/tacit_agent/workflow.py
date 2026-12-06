@@ -295,6 +295,15 @@ def _fit_policy(
         observed_rewards: dict[str, float] = {}
         for observed_action_id in observed_action_ids:
             evaluation = evaluations[(context_id, observed_action_id)]
+            observe_validation_evidence = getattr(
+                policy, "observe_validation_evidence", None
+            )
+            if observe_validation_evidence is not None:
+                observe_validation_evidence(
+                    context_id,
+                    observed_action_id,
+                    evaluation.validation_rewards,
+                )
             pull_index = pull_counts[(context_id, observed_action_id)]
             observed_rewards[observed_action_id] = reward_sampler.sample(
                 context_id,

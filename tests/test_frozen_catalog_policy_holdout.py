@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.evaluate_frozen_catalog_policy_holdout import _validate_manifest
+from scripts.evaluate_frozen_catalog_policy_holdout import (
+    _family_config,
+    _validate_manifest,
+)
 
 
 def _manifest() -> dict[str, object]:
@@ -58,3 +61,25 @@ def test_validate_manifest_requires_both_coordinates() -> None:
     manifest["families"][0].pop("primary_rank_feature")
     with pytest.raises(ValueError, match="primary_rank_feature"):
         _validate_manifest(manifest)
+
+
+def test_family_config_deep_merges_policy_override(tmp_path) -> None:
+    base_path = tmp_path / "base.json"
+    manifest_path = tmp_path / "manifest.json"
+    base_path.write_text(
+        '{"common": {"policies": [{"id": "candidate", "plugin": {"params": {"a": 1}}}, {"id": "baseline", "plugin": {"params": {"b": 2}}}], "data_provider": {"params": {}}, "actions": []}, "analysis": {"report_metrics": []}}',
+        encoding="utf-8",
+    )
+    manifest = _manifest()
+    manifest["base_config"] = "base.json"
+    manifest["policy_id"] = "candidate"
+    manifest["baseline_policy_id"] = "baseline"
+    manifest["policy_override"] = {"plugin": {"params": {"gate": 0.75}}}
+    manifest_path.write_text("{}", encoding="utf-8")
+    config = _family_config(manifest_path, manifest, manifest["families"][0])
+    params = {
+        item["id"]: item["plugin"]["params"]
+        for item in config["common"]["policies"]
+    }
+    assert params["candidate"] == {"a": 1, "gate": 0.75}
+    assert params["baseline"] == {"b": 2, "gate": 0.75}

@@ -1,0 +1,16 @@
+{
+  "status": "consumed-development-stability-probe",
+  "algorithm_change": "validation-block-consistency-gate",
+  "minimum_validation_consistency": 0.75,
+  "validation_block_size": 12,
+  "composite": {
+    "candidate": {"cumulative_return": 11.967107759582811, "annualized_return": 0.12052656691547703, "sharpe": 0.6094258943027084},
+    "baseline": {"cumulative_return": 9.943088240494758, "annualized_return": 0.11361867033151715, "sharpe": 0.5790072671542105},
+    "market": {"cumulative_return": 10.435566097004278, "annualized_return": 0.10777254901960784, "sharpe": 0.7024938792814089}
+  },
+  "comparisons": {
+    "candidate-minus-baseline": {"annualized_mean_difference": 0.006907896583959879, "annualized_mean_ci": [-0.008200616597371509, 0.02319364995343167], "holm_adjusted_p_value": 0.390960903909609, "passes_gate": false},
+    "candidate-minus-market": {"annualized_mean_difference": 0.01275401789586917, "annualized_mean_ci": [-0.02133297312086787, 0.050336844567644534], "holm_adjusted_p_value": 0.390960903909609, "passes_gate": false}
+  },
+  "full_evidence": "${TACIT_AGENT_RUN_ROOT}/french-catalog-policy-router-stability-075-probe/catalog-generation-family-suite-evidence.json"
+}

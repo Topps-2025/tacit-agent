@@ -1470,6 +1470,8 @@ class GraphCatalogPolicyRouter:
     seed: int = 0
     generated_action_prefix: str = "graph-"
     minimum_validation_advantage: float = 0.0
+    minimum_validation_consistency: float = 0.0
+    validation_block_size: int = 12
     global_routes: list[dict[str, str]] = field(default_factory=list)
     contextual_routes: list[dict[str, str]] = field(default_factory=list)
     _context_features: dict[str, dict[str, float]] = field(
@@ -1497,6 +1499,9 @@ class GraphCatalogPolicyRouter:
     _validation_counts: dict[str, dict[str, int]] = field(
         default_factory=dict, init=False
     )
+    _validation_reward_series: dict[str, dict[str, tuple[float, ...]]] = field(
+        default_factory=dict, init=False
+    )
     _routes: dict[str, str] = field(default_factory=dict, init=False)
     _base_recommendations: dict[str, str | dict[str, float]] = field(
         default_factory=dict, init=False
@@ -1505,6 +1510,9 @@ class GraphCatalogPolicyRouter:
         default_factory=dict, init=False
     )
     _validation_advantages: dict[str, float] = field(
+        default_factory=dict, init=False
+    )
+    _validation_consistency: dict[str, float] = field(
         default_factory=dict, init=False
     )
     _phase: str = field(default="validation", init=False)
@@ -1520,6 +1528,10 @@ class GraphCatalogPolicyRouter:
     def reset(self, context_ids: tuple[str, ...], action_ids: tuple[str, ...]) -> None:
         if not self._action_features:
             raise RuntimeError("catalog policy router requires action descriptors")
+        if not 0.0 <= self.minimum_validation_consistency <= 1.0:
+            raise ValueError("minimum_validation_consistency must be in [0, 1]")
+        if self.validation_block_size <= 0:
+            raise ValueError("validation_block_size must be positive")
         self._action_ids = action_ids
         self._base_actions = tuple(
             action_id
@@ -1558,10 +1570,14 @@ class GraphCatalogPolicyRouter:
             context_id: {action_id: 0 for action_id in action_ids}
             for context_id in context_ids
         }
+        self._validation_reward_series = {
+            context_id: {} for context_id in context_ids
+        }
         self._routes = {context_id: "base" for context_id in context_ids}
         self._base_recommendations = {}
         self._generated_recommendations = {}
         self._validation_advantages = {}
+        self._validation_consistency = {}
         self._phase = "validation"
 
     def _policies(
@@ -1607,6 +1623,28 @@ class GraphCatalogPolicyRouter:
         )
         generated.observe_full_information(context_id, rewards)
 
+    def observe_validation_evidence(
+        self,
+        context_id: str,
+        action_id: str,
+        rewards: tuple[float, ...],
+    ) -> None:
+        """Retain point-in-time validation rewards for stability gating.
+
+        The workflow calls this only for rewards visible under the configured
+        feedback contract. The router therefore abstains when a complete
+        validation series is unavailable instead of silently treating missing
+        evidence as stable.
+        """
+
+        if self._phase != "validation":
+            return
+        if not rewards:
+            raise ValueError("validation evidence must not be empty")
+        self._validation_reward_series[context_id][action_id] = tuple(
+            float(value) for value in rewards
+        )
+
     def freeze_research_state(self) -> None:
         base, generated = self._policies()
         generated.freeze_research_state()
@@ -1634,14 +1672,75 @@ class GraphCatalogPolicyRouter:
                 / total
             )
 
+        def utility_series(
+            context_id: str, recommendation: str | dict[str, float]
+        ) -> np.ndarray:
+            weights = (
+                {recommendation: 1.0}
+                if isinstance(recommendation, str)
+                else recommendation
+            )
+            total = sum(float(value) for value in weights.values())
+            if total <= 0:
+                raise ValueError("policy recommendation must have positive weight")
+            series = [
+                self._validation_reward_series[context_id].get(action_id)
+                for action_id in weights
+            ]
+            if any(values is None for values in series):
+                raise ValueError(
+                    "stability gating requires complete validation evidence"
+                )
+            lengths = {len(values) for values in series if values is not None}
+            if len(lengths) != 1:
+                raise ValueError("validation evidence series must be aligned")
+            return sum(
+                float(weight) * np.asarray(values, dtype=float)
+                for weight, values in zip(weights.values(), series)
+            ) / total
+
         for context_id in self._routes:
             advantage = utility(
                 context_id, generated_recommendations[context_id]
             ) - utility(context_id, base_recommendations[context_id])
             self._validation_advantages[context_id] = advantage
+            try:
+                if self.minimum_validation_consistency <= 0.0:
+                    raise ValueError("stability gating disabled")
+                difference = utility_series(
+                    context_id, generated_recommendations[context_id]
+                ) - utility_series(context_id, base_recommendations[context_id])
+                block_means = [
+                    float(np.mean(block))
+                    for block in np.array_split(
+                        difference,
+                        max(
+                            1,
+                            int(
+                                np.ceil(
+                                    len(difference) / self.validation_block_size
+                                )
+                            ),
+                        ),
+                    )
+                    if len(block) > 0
+                ]
+                consistency = float(
+                    np.mean([value >= 0.0 for value in block_means])
+                )
+            except ValueError as error:
+                consistency = (
+                    1.0
+                    if str(error) == "stability gating disabled"
+                    else 0.0
+                )
+            self._validation_consistency[context_id] = consistency
             self._routes[context_id] = (
                 "generated"
-                if advantage > self.minimum_validation_advantage
+                if (
+                    advantage > self.minimum_validation_advantage
+                    and consistency >= self.minimum_validation_consistency
+                )
                 else "base"
             )
         self._phase = "online"
@@ -1670,6 +1769,12 @@ class GraphCatalogPolicyRouter:
                 context_id: float(self._validation_advantages[context_id])
                 for context_id in self._routes
             },
+            "validation_consistency": {
+                context_id: float(self._validation_consistency[context_id])
+                for context_id in self._routes
+            },
+            "minimum_validation_consistency": self.minimum_validation_consistency,
+            "validation_block_size": self.validation_block_size,
             "base_recommendations": dict(self._base_recommendations),
             "generated_recommendations": dict(self._generated_recommendations),
             "generated_policy": generated.audit_state(),

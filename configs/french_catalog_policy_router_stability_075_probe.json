@@ -1,0 +1,14 @@
+{
+  "extends": "french_catalog_policy_router_family_suite.json",
+  "project": "tacit-agent-catalog-policy-router-stability-075-probe",
+  "output_dir": "${env:TACIT_AGENT_RUN_ROOT}/french-catalog-policy-router-stability-075-probe",
+  "policy_override": {
+    "plugin": {
+      "params": {
+        "minimum_validation_consistency": 0.75,
+        "validation_block_size": 12
+      }
+    }
+  },
+  "reuse_candidate_summaries": false
+}
