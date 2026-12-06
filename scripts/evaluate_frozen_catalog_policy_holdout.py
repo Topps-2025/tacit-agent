@@ -111,10 +111,13 @@ def _family_config(
     ]
     if {str(item["id"]) for item in common["policies"]} != policy_ids:
         raise ValueError("holdout policy ids are not both present in base config")
-    policy_override = manifest.get("policy_override")
-    if policy_override:
+    candidate_override = manifest.get("candidate_policy_override")
+    if candidate_override:
         common["policies"] = [
-            deep_merge(policy, policy_override) for policy in common["policies"]
+            deep_merge(policy, candidate_override)
+            if str(policy["id"]) == str(manifest["policy_id"])
+            else policy
+            for policy in common["policies"]
         ]
     common["record_return_series"] = True
     common = deep_merge(common, manifest["common_override"])

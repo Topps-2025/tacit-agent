@@ -74,7 +74,9 @@ def test_family_config_deep_merges_policy_override(tmp_path) -> None:
     manifest["base_config"] = "base.json"
     manifest["policy_id"] = "candidate"
     manifest["baseline_policy_id"] = "baseline"
-    manifest["policy_override"] = {"plugin": {"params": {"gate": 0.75}}}
+    manifest["candidate_policy_override"] = {
+        "plugin": {"params": {"gate": 0.75}}
+    }
     manifest_path.write_text("{}", encoding="utf-8")
     config = _family_config(manifest_path, manifest, manifest["families"][0])
     params = {
@@ -82,4 +84,4 @@ def test_family_config_deep_merges_policy_override(tmp_path) -> None:
         for item in config["common"]["policies"]
     }
     assert params["candidate"] == {"a": 1, "gate": 0.75}
-    assert params["baseline"] == {"b": 2, "gate": 0.75}
+    assert params["baseline"] == {"b": 2}

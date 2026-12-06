@@ -42,7 +42,7 @@
     "validation_feedback_mode": "full_information",
     "online_feedback_mode": "full_information"
   },
-  "policy_override": {
+  "candidate_policy_override": {
     "plugin": {
       "params": {
         "minimum_validation_consistency": 1.0,
